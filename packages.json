@@ -1,0 +1,112 @@
+{
+  "version": "3.0",
+  "presets": {
+    "all": {
+      "label": "Tutti (Win 10/11)",
+      "exclude": [
+        "kis",
+        "geforce-game-ready-driver",
+        "amd-ryzen-chipset"
+      ]
+    },
+    "lite": {
+      "label": "Lite (Win 10/11)",
+      "include": [
+        "open-shell",
+        "googlechrome",
+        "thunderbird",
+        "adobereader",
+        "7zip.install",
+        "libreoffice-fresh",
+        "k-litecodecpackfull",
+        "paint.net"
+      ]
+    }
+  },
+  "packages": [
+    {
+      "id": "googlechrome",
+      "name": "Google Chrome",
+      "category": "Internet & Mail",
+      "winget": "Google.Chrome",
+      "choco": "googlechrome"
+    },
+    {
+      "id": "thunderbird",
+      "name": "Mozilla Thunderbird",
+      "category": "Internet & Mail",
+      "winget": "Mozilla.Thunderbird",
+      "choco": "thunderbird"
+    },
+    {
+      "id": "adobereader",
+      "name": "Adobe Acrobat Reader",
+      "category": "Ufficio & PDF",
+      "winget": "Adobe.Acrobat.Reader.64-bit",
+      "choco": "adobereader"
+    },
+    {
+      "id": "libreoffice-fresh",
+      "name": "LibreOffice",
+      "category": "Ufficio & PDF",
+      "winget": "TheDocumentFoundation.LibreOffice",
+      "choco": "libreoffice-fresh"
+    },
+    {
+      "id": "7zip.install",
+      "name": "7-Zip",
+      "category": "Utility",
+      "winget": "7zip.7zip",
+      "choco": "7zip.install"
+    },
+    {
+      "id": "cdburnerxp",
+      "name": "CDBurnerXP",
+      "category": "Utility",
+      "winget": "Canneverbe.CDBurnerXP",
+      "choco": "cdburnerxp"
+    },
+    {
+      "id": "open-shell",
+      "name": "Open-Shell Menu",
+      "category": "Sistema & UI",
+      "winget": "Open-Shell.Open-Shell-Menu",
+      "choco": "open-shell"
+    },
+    {
+      "id": "k-litecodecpackfull",
+      "name": "K-Lite Codec Pack Full",
+      "category": "Multimedia",
+      "winget": "CodecGuide.K-LiteCodecPack.Full",
+      "choco": "k-litecodecpackfull"
+    },
+    {
+      "id": "paint.net",
+      "name": "Paint.NET",
+      "category": "Multimedia",
+      "winget": "dotPDN.PaintDotNet",
+      "choco": "paint.net"
+    },
+    {
+      "id": "kis",
+      "name": "Kaspersky Internet Security",
+      "category": "Sicurezza",
+      "winget": null,
+      "choco": "kis"
+    },
+    {
+      "id": "geforce-game-ready-driver",
+      "name": "NVIDIA GeForce Game Ready Driver",
+      "category": "Driver",
+      "winget": null,
+      "choco": "geforce-game-ready-driver"
+    },
+    {
+      "id": "amd-ryzen-chipset",
+      "name": "AMD Ryzen Chipset Driver",
+      "category": "Driver",
+      "winget": null,
+      "choco": "amd-ryzen-chipset"
+    }
+  ]
+}
