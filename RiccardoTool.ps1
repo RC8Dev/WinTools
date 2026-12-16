@@ -2404,8 +2404,8 @@ function Show-TemperatureMonitorDialog {
 
         <!-- Azioni -->
         <DockPanel Grid.Row="3" Margin="0,12,0,0">
-            <Button Name="BtnLaunchHwInfo" Content="&#x1F4CA; Avvia LibreHardwareMonitor Portable (Tutti i sensori)" Background="#1565C0" BorderBrush="#1565C0" FontWeight="SemiBold"
-                    ToolTip="Scarica ed esegue in %TEMP% LibreHardwareMonitor Portable (zero installazione) per temperature CPU per-core, GPU, ventole e scheda madre"/>
+            <Button Name="BtnLaunchHwInfo" Content="&#x1F4CA; Avvia HWiNFO64 Portable (Sensori CPU/GPU completi)" Background="#1565C0" BorderBrush="#1565C0" FontWeight="SemiBold"
+                    ToolTip="Scarica ed esegue in %TEMP% HWiNFO64 Portable (zero installazione, zero .NET richiesto) in modalita solo sensori"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Name="BtnTempRefreshNow" Content="&#x1F504; Aggiorna" Margin="0,0,6,0"/>
                 <Button Name="BtnTempClose" Content="Chiudi" Width="80"/>
@@ -2587,7 +2587,7 @@ function Show-TemperatureMonitorDialog {
             foreach ($a in $acpiItems) { & $addSensorRow $a.Name $a.Temp "Sensore BIOS/ACPI nativo" }
         }
         else {
-            & $addInfoNote "Questa scheda madre non espone i sensori CPU tramite Windows ACPI/WMI (comune su molti PC fissi Ryzen/Intel). Per temperature CPU per-core usa LibreHardwareMonitor Portable qui sotto (nessuna installazione)."
+            & $addInfoNote "Questa scheda madre non espone i sensori CPU tramite Windows ACPI/WMI (comune su molti PC fissi Ryzen/Intel). Per temperature CPU per-core usa HWiNFO64 Portable qui sotto (zero installazione, zero .NET)."
         }
     }
 
@@ -2601,58 +2601,80 @@ function Show-TemperatureMonitorDialog {
     $dlg.FindName("BtnTempRefreshNow").Add_Click({ & $refreshTemps })
     $dlg.FindName("BtnTempClose").Add_Click({ $dlg.Close() })
     $dlg.FindName("BtnLaunchHwInfo").Add_Click({
-        $lhmDir = Join-Path $env:TEMP "LibreHardwareMonitor"
-        $lhmExe = Join-Path $lhmDir "LibreHardwareMonitor.exe"
-        if (Test-Path $lhmExe) {
-            Start-Process $lhmExe
-            Write-Log "LibreHardwareMonitor Portable avviato da $lhmExe."
+        $hwDir = Join-Path $env:TEMP "HWiNFO64_Portable"
+        $existingExe = $null
+        if (Test-Path $hwDir) {
+            $existingExe = (Get-ChildItem -Path $hwDir -Filter "HWiNFO64.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+        }
+        if (-not $existingExe) {
+            $existingExe = @("C:\Program Files\HWiNFO64\HWiNFO64.exe", "C:\Program Files (x86)\HWiNFO64\HWiNFO64.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+        }
+        if ($existingExe) {
+            Start-Process $existingExe -ArgumentList "-sensors_only"
+            Write-Log "HWiNFO64 Portable avviato (solo sensori): $existingExe"
             return
         }
 
         $dlg.Close()
-        $lhmSb = [scriptblock]::Create(@'
+        $hwSb = [scriptblock]::Create(@'
 param($Sync, $DestDir)
-Write-AsyncLog $Sync "Download LibreHardwareMonitor Portable da GitHub Releases (nessuna installazione)..."
-$Sync.Status = "Download LibreHardwareMonitor Portable..."
+Write-AsyncLog $Sync "Download HWiNFO64 Portable (zero installazione, zero .NET)..."
+$Sync.Status = "Download HWiNFO64 Portable..."
 try {
     [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
-    $headers = @{ "User-Agent" = "RiccardoTool" }
-    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest" -Headers $headers -TimeoutSec 15 -ErrorAction Stop
-    $asset = $rel.assets | Where-Object { $_.name -like "*net472*.zip" } | Select-Object -First 1
-    if (-not $asset) { $asset = $rel.assets | Where-Object { $_.name -like "*.zip" } | Select-Object -First 1 }
-    if (-not $asset) { throw "Archivio ZIP portable non trovato nella release GitHub." }
+    $headers = @{ "User-Agent" = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" }
+
+    # Recupera l'URL aggiornato del pacchetto Portable ZIP (manifest Scoop Extras) con fallback diretto sac.sk
+    $zipUrl = $null
+    try {
+        $manifest = Invoke-RestMethod -Uri "https://raw.githubusercontent.com/ScoopInstaller/Extras/master/bucket/hwinfo.json" -Headers $headers -TimeoutSec 10 -ErrorAction Stop
+        if ($manifest.url) {
+            $zipUrl = if ($manifest.url -is [array]) { $manifest.url[0] } else { [string]$manifest.url }
+        }
+        elseif ($manifest.architecture -and $manifest.architecture.'64bit' -and $manifest.architecture.'64bit'.url) {
+            $u = $manifest.architecture.'64bit'.url
+            $zipUrl = if ($u -is [array]) { $u[0] } else { [string]$u }
+        }
+    }
+    catch {}
+
+    if ([string]::IsNullOrWhiteSpace($zipUrl)) {
+        $zipUrl = "https://www.sac.sk/download/utildiag/hwi_860.zip"
+    }
+    # Rimuove eventuali suffissi #/dl.zip di Scoop
+    $zipUrl = ($zipUrl -split '#')[0]
 
     if (-not (Test-Path $DestDir)) { New-Item -Path $DestDir -ItemType Directory -Force | Out-Null }
-    $zipPath = Join-Path $DestDir $asset.name
-    Write-AsyncLog $Sync "Scaricamento $($asset.name)..."
-    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zipPath -Headers $headers -UseBasicParsing -ErrorAction Stop
+    $zipPath = Join-Path $DestDir "hwinfo_portable.zip"
+    Write-AsyncLog $Sync "Scaricamento da: $zipUrl"
+    Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath -Headers $headers -UseBasicParsing -ErrorAction Stop
 
     Write-AsyncLog $Sync "Estrazione in $DestDir..."
     Expand-Archive -Path $zipPath -DestinationPath $DestDir -Force
     Remove-Item -Path $zipPath -Force -ErrorAction SilentlyContinue
 
-    $exe = Get-ChildItem -Path $DestDir -Filter "LibreHardwareMonitor.exe" -Recurse | Select-Object -First 1
-    if (-not $exe) { throw "LibreHardwareMonitor.exe non trovato nell'archivio estratto." }
+    $exe = Get-ChildItem -Path $DestDir -Filter "HWiNFO64.exe" -Recurse | Select-Object -First 1
+    if (-not $exe) { throw "HWiNFO64.exe non trovato nell'archivio estratto." }
 
     $Sync["ResultData"] = @{ Exe = $exe.FullName; Err = $null }
-    $Sync.Status = "LibreHardwareMonitor Portable pronto!"
-    Write-AsyncLog $Sync "LibreHardwareMonitor Portable estratto: $($exe.FullName)"
+    $Sync.Status = "HWiNFO64 Portable pronto!"
+    Write-AsyncLog $Sync "HWiNFO64 Portable estratto: $($exe.FullName)"
 }
 catch {
     $Sync["ResultData"] = @{ Exe = $null; Err = $_.Exception.Message }
-    $Sync.Status = "Errore download LibreHardwareMonitor."
-    Write-AsyncLog $Sync "Errore LibreHardwareMonitor Portable: $_"
+    $Sync.Status = "Errore download HWiNFO64 Portable."
+    Write-AsyncLog $Sync "Errore HWiNFO64 Portable: $_"
 }
 '@)
-        Start-AsyncTask -ScriptBlock $lhmSb -Parameters @{ DestDir = $lhmDir } -InitialStatus "Download LibreHardwareMonitor Portable..." -Indeterminate $true -OnComplete {
+        Start-AsyncTask -ScriptBlock $hwSb -Parameters @{ DestDir = $hwDir } -InitialStatus "Download HWiNFO64 Portable..." -Indeterminate $true -OnComplete {
             param($s)
             if (-not $s.CancelRequested -and $null -ne $s["ResultData"]) {
                 if ($s["ResultData"]["Exe"] -and (Test-Path $s["ResultData"]["Exe"])) {
-                    Start-Process $s["ResultData"]["Exe"]
-                    Write-Log "LibreHardwareMonitor Portable avviato (zero installazione sul PC)."
+                    Start-Process $s["ResultData"]["Exe"] -ArgumentList "-sensors_only"
+                    Write-Log "HWiNFO64 Portable avviato in modalita solo sensori (zero installazione)."
                 }
                 elseif ($s["ResultData"]["Err"]) {
-                    Show-Msg "Impossibile scaricare LibreHardwareMonitor Portable:`n$($s['ResultData']['Err'])" "Errore" "Error"
+                    Show-Msg "Impossibile scaricare HWiNFO64 Portable:`n$($s['ResultData']['Err'])" "Errore" "Error"
                 }
             }
         }
