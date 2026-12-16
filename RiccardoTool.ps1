@@ -415,18 +415,17 @@ $catalog = Load-PackageCatalog
                     <DockPanel Margin="4,0,4,6">
                         <Button Name="BtnNewPcSetup" DockPanel.Dock="Right" Content="&#x1F680; Setup Nuovo PC (1-Click)"
                                 Background="#6A1B9A" Foreground="White" FontWeight="Bold" FontSize="12.5" Padding="12,6" Margin="8,0,0,0"
-                                ToolTip="Esegue in sequenza: Preset Lite (+ Driver NVIDIA / AMD Ryzen automatici se rilevati) + Sfondo Elettronet + OEM Info + Privacy &amp; No Ads + Taskbar Sx + Icona Questo PC + Menu Classico W11 + Estensioni/File Nascosti + Max Prestazioni + Disattiva BitLocker (se attivo)"/>
+                                ToolTip="Esegue in sequenza: Preset Lite (+ Driver NVIDIA / AMD Ryzen automatici se rilevati) + OEM Info + Privacy &amp; No Ads + Taskbar Sx + Icona Questo PC + Menu Classico W11 + Estensioni/File Nascosti + Max Prestazioni + Disattiva BitLocker (se attivo)"/>
                         <TextBlock Text="&#x1F6E0; Windows Tools V3.2 - Powered by Richy88_" FontSize="20" FontWeight="Bold" Foreground="#FFFF00" VerticalAlignment="Center"/>
                     </DockPanel>
 
                     <!-- Selezione Rapida -->
                     <GroupBox Header=" Selezione Rapida &amp; Stato ">
                         <WrapPanel Orientation="Horizontal">
-                            <Button Name="BtnSelectAll" Content="Tutti (Win 10/11)" MinWidth="120"/>
-                            <Button Name="BtnSelectLite" Content="Lite (Win 10/11)" MinWidth="115"/>
-                            <Button Name="BtnDeselectAll" Content="Deseleziona Tutto" MinWidth="125"/>
-                            <Button Name="BtnRefreshInstalled" Content="&#x2705; Verifica Installati" MinWidth="135" Background="#00695C" ToolTip="Scansiona i pacchetti gia presenti sul PC"/>
-                            <Button Name="BtnListInstalled" Content="Lista Installati" MinWidth="110" ToolTip="Stampa nella console tutti i pacchetti installati"/>
+                            <Button Name="BtnSelectAll" Content="Tutti (Win 10/11)" MinWidth="135"/>
+                            <Button Name="BtnSelectLite" Content="Lite (Win 10/11)" MinWidth="135"/>
+                            <Button Name="BtnDeselectAll" Content="Deseleziona Tutto" MinWidth="140"/>
+                            <Button Name="BtnRefreshInstalled" Content="&#x2705; Verifica Installati" MinWidth="150" Background="#00695C" ToolTip="Scansiona i pacchetti gia presenti sul PC"/>
                         </WrapPanel>
                     </GroupBox>
 
@@ -455,12 +454,11 @@ $catalog = Load-PackageCatalog
                     <!-- Interfaccia & Personalizzazione -->
                     <GroupBox Header=" Interfaccia &amp; Personalizzazione ">
                         <WrapPanel>
-                            <Button Name="BtnMyPcIcon" Content="&#x1F5A5; Icona Questo PC" MinWidth="155" ToolTip="Mostra l'icona Questo PC sul desktop"/>
-                            <Button Name="BtnTaskbarLeft" Content="&#x2B05; Win11 Toolbar Sx" MinWidth="155" ToolTip="Allinea la barra delle applicazioni a sinistra su Windows 11"/>
-                            <Button Name="BtnClassicMenu" Content="&#x1F4CB; Menu Classico W11" MinWidth="165" ToolTip="Ripristina il menu contestuale classico (tasto destro) su Windows 11"/>
-                            <Button Name="BtnShowHiddenExt" Content="&#x1F4C2; Estensioni &amp; Nascosti" MinWidth="175" ToolTip="Mostra estensioni file conosciute e file/cartelle nascosti in Esplora File"/>
-                            <Button Name="BtnInfoReg" Content="&#x1F4DD; Info OEM Reg" MinWidth="155" ToolTip="Imposta le informazioni OEM Elettronet nel registro"/>
-                            <Button Name="BtnWallpaper" Content="&#x1F5BC; Sfondo Elettronet" MinWidth="165" ToolTip="Imposta lo sfondo desktop Elettronet"/>
+                            <Button Name="BtnMyPcIcon" Content="&#x1F5A5; Icona Questo PC" MinWidth="145" ToolTip="Mostra l'icona Questo PC sul desktop"/>
+                            <Button Name="BtnTaskbarLeft" Content="&#x2B05; Win11 Toolbar Sx" MinWidth="145" ToolTip="Allinea la barra delle applicazioni a sinistra su Windows 11"/>
+                            <Button Name="BtnClassicMenu" Content="&#x1F4CB; Menu Classico W11" MinWidth="150" ToolTip="Ripristina il menu contestuale classico (tasto destro) su Windows 11"/>
+                            <Button Name="BtnShowHiddenExt" Content="&#x1F4C2; Estensioni &amp; Nascosti" MinWidth="160" ToolTip="Mostra estensioni file conosciute e file/cartelle nascosti in Esplora File"/>
+                            <Button Name="BtnInfoReg" Content="&#x1F4DD; Info OEM Reg" MinWidth="135" ToolTip="Imposta le informazioni OEM Elettronet nel registro"/>
                         </WrapPanel>
                     </GroupBox>
 
@@ -645,13 +643,112 @@ $taskButtons = @(
     (Get-Ctrl "BtnUpgradeAll"),
     (Get-Ctrl "BtnUninstall"),
     (Get-Ctrl "BtnRefreshInstalled"),
-    (Get-Ctrl "BtnListInstalled"),
     (Get-Ctrl "BtnSysScan"),
     (Get-Ctrl "BtnNewPcSetup"),
     (Get-Ctrl "BtnDebloatApps"),
     (Get-Ctrl "BtnNetReset"),
     (Get-Ctrl "BtnQuickPkgSearch")
 )
+
+$script:activeGreenBrush   = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#2E7D32")
+$script:defaultButtonBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString("#333333")
+
+function Set-BtnActiveState {
+    param([string]$Name, [bool]$IsActive)
+    $btn = Get-Ctrl $Name
+    if ($null -ne $btn) {
+        $btn.Background = if ($IsActive) { $script:activeGreenBrush } else { $script:defaultButtonBrush }
+    }
+}
+
+function Update-TweakButtonStates {
+    # 1. Power Plan Prestazioni Elevate
+    $isHighPerf = $false
+    try {
+        $scheme = (& powercfg /getactivescheme 2>$null) -join " "
+        if ($scheme -match '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c|Prestazioni elevate|High performance|Prestazioni eccellenti|Ultimate Performance') {
+            $isHighPerf = $true
+        }
+    } catch {}
+    Set-BtnActiveState "BtnPowerPlan" $isHighPerf
+
+    # 2. No App in Background
+    $isNoBg = $false
+    try {
+        $v = (Get-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications" -Name "GlobalUserDisabled" -ErrorAction SilentlyContinue).GlobalUserDisabled
+        $isNoBg = ($v -eq 1)
+    } catch {}
+    Set-BtnActiveState "BtnDisableBgApps" $isNoBg
+
+    # 3. Privacy & No Ads
+    $isPrivacy = $false
+    try {
+        $bing = (Get-ItemProperty -Path "HKCU:\Software\Policies\Microsoft\Windows\Explorer" -Name "DisableSearchBoxSuggestions" -ErrorAction SilentlyContinue).DisableSearchBoxSuggestions
+        $ads  = (Get-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo" -Name "Enabled" -ErrorAction SilentlyContinue).Enabled
+        $isPrivacy = ($bing -eq 1 -and $ads -eq 0)
+    } catch {}
+    Set-BtnActiveState "BtnPrivacyTweaks" $isPrivacy
+
+    # 4. Icona Questo PC
+    $isMyPc = $false
+    try {
+        $v = (Get-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel" -Name "{20D04FE0-3AEA-1069-A2D8-08002B30309D}" -ErrorAction SilentlyContinue).'{20D04FE0-3AEA-1069-A2D8-08002B30309D}'
+        $isMyPc = ($null -ne $v -and $v -eq 0)
+    } catch {}
+    Set-BtnActiveState "BtnMyPcIcon" $isMyPc
+
+    # 5. Win11 Toolbar Sx
+    $isTaskbarLeft = $false
+    try {
+        $v = (Get-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -Name "TaskbarAl" -ErrorAction SilentlyContinue).TaskbarAl
+        $isTaskbarLeft = ($null -ne $v -and $v -eq 0)
+    } catch {}
+    Set-BtnActiveState "BtnTaskbarLeft" $isTaskbarLeft
+
+    # 6. Menu Classico W11 (entrambe le chiavi 24H2/25H2/26H2)
+    $isClassicMenu = $false
+    try {
+        $k1 = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32")
+        $k2 = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Software\Classes\CLSID\{51668040-5e31-4023-bbe3-149163bd80f1}\InprocServer32")
+        if ($null -ne $k1 -and $null -ne $k2) {
+            $v1 = $k1.GetValue("", $null)
+            $v2 = $k2.GetValue("", $null)
+            $isClassicMenu = ($null -ne $v1 -and $v1 -eq "" -and $null -ne $v2 -and $v2 -eq "")
+        }
+        if ($k1) { $k1.Close() }
+        if ($k2) { $k2.Close() }
+    } catch {}
+    Set-BtnActiveState "BtnClassicMenu" $isClassicMenu
+
+    # 7. Estensioni & File Nascosti
+    $isHiddenExt = $false
+    try {
+        $adv = Get-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" -ErrorAction SilentlyContinue
+        $isHiddenExt = ($null -ne $adv -and $adv.HideFileExt -eq 0 -and $adv.Hidden -eq 1)
+    } catch {}
+    Set-BtnActiveState "BtnShowHiddenExt" $isHiddenExt
+
+    # 8. Info OEM Elettronet
+    $isOem = $false
+    try {
+        $mfg = (Get-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\OEMInformation" -Name "Manufacturer" -ErrorAction SilentlyContinue).Manufacturer
+        $isOem = ($mfg -match 'ELETTRONET')
+    } catch {}
+    Set-BtnActiveState "BtnInfoReg" $isOem
+
+    # 9. BitLocker Disattivato (verde se nessun disco fisso e cifrato/protetto)
+    $isBitLockerOff = $false
+    try {
+        if (Get-Command Get-BitLockerVolume -ErrorAction SilentlyContinue) {
+            $vols = @(Get-BitLockerVolume -ErrorAction Stop)
+            if ($vols.Count -gt 0) {
+                $anyActive = @($vols | Where-Object { $_.ProtectionStatus -ne "Off" -or $_.VolumeStatus -in @("FullyEncrypted", "EncryptionInProgress") }).Count -gt 0
+                $isBitLockerOff = (-not $anyActive)
+            }
+        }
+    } catch {}
+    Set-BtnActiveState "BtnDisableBitLocker" $isBitLockerOff
+}
 
 $txtSysInfo = Get-Ctrl "TxtSysInfo"
 
@@ -1003,91 +1100,6 @@ function Install-PackageWithFallback {
         return "$($Pkg.name) (Chocolatey non disponibile)"
     }
 }
-
-function New-AdaptiveWallpaperFile {
-    param(
-        [Parameter(Mandatory)][string]$SourcePath,
-        [Parameter(Mandatory)][string]$OutputPath,
-        [int]$TargetW = 1920,
-        [int]$TargetH = 1080,
-        [int]$TaskbarPx = 72
-    )
-    Add-Type -AssemblyName System.Drawing
-    $ms = $null; $src = $null; $logoBmp = $null; $cleanBg = $null; $destBmp = $null
-    try {
-        # Carica da MemoryStream per evitare lock su disco
-        $bytes = [System.IO.File]::ReadAllBytes($SourcePath)
-        $ms    = New-Object System.IO.MemoryStream(,$bytes)
-        $src   = New-Object System.Drawing.Bitmap($ms)
-
-        # Coordinate logo ELETTRONET proporzionate all'immagine sorgente (1920x1080)
-        $sx = $src.Width / 1920.0
-        $sy = $src.Height / 1080.0
-        $lx = [int][math]::Round(1698 * $sx)
-        $ly = [int][math]::Round(976 * $sy)
-        $lw = [int][math]::Min($src.Width - $lx, [math]::Round(216 * $sx))
-        $lh = [int][math]::Min($src.Height - $ly, [math]::Round(68 * $sy))
-
-        # Estrae logo con sfondo trasparente (alpha-matting pulito sullo sfondo azzurro)
-        $logoBmp = New-Object System.Drawing.Bitmap($lw, $lh, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-        $bgRef = $src.GetPixel([math]::Min($src.Width - 1, $lx + $lw - 10), [math]::Max(0, $ly - 30))
-        for ($y = 0; $y -lt $lh; $y++) {
-            for ($x = 0; $x -lt $lw; $x++) {
-                $p = $src.GetPixel($lx + $x, $ly + $y)
-                $dist = [math]::Abs($p.R - $bgRef.R) + [math]::Abs($p.G - $bgRef.G) + [math]::Abs($p.B - $bgRef.B)
-                if ($dist -le 18) {
-                    $logoBmp.SetPixel($x, $y, [System.Drawing.Color]::FromArgb(0, $p.R, $p.G, $p.B))
-                }
-                elseif ($dist -lt 45) {
-                    $alpha = [int](($dist - 18) * 255 / 27)
-                    $logoBmp.SetPixel($x, $y, [System.Drawing.Color]::FromArgb($alpha, $p.R, $p.G, $p.B))
-                }
-                else {
-                    $logoBmp.SetPixel($x, $y, $p)
-                }
-            }
-        }
-
-        # Rimuove il logo originale dallo sfondo sostituendolo con lo sfondo pulito subito sopra
-        $cleanBg = New-Object System.Drawing.Bitmap($src)
-        $gClean = [System.Drawing.Graphics]::FromImage($cleanBg)
-        $dstRect = [System.Drawing.Rectangle]::new($lx, $ly, $lw, $lh)
-        $srcRect = [System.Drawing.Rectangle]::new($lx, [math]::Max(0, ($ly - $lh - 10)), $lw, $lh)
-        $gClean.DrawImage($src, $dstRect, $srcRect, [System.Drawing.GraphicsUnit]::Pixel)
-        $gClean.Dispose()
-
-        # Compone lo sfondo alla risoluzione esatta del monitor (Fill / cover senza bande nere)
-        $destBmp = New-Object System.Drawing.Bitmap($TargetW, $TargetH, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-        $g = [System.Drawing.Graphics]::FromImage($destBmp)
-        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-        $g.SmoothingMode     = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
-        $g.PixelOffsetMode   = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-
-        $scale = [math]::Max($TargetW / [double]$cleanBg.Width, $TargetH / [double]$cleanBg.Height)
-        $drawW = [int][math]::Round($cleanBg.Width * $scale)
-        $drawH = [int][math]::Round($cleanBg.Height * $scale)
-        $drawX = [int][math]::Round(($TargetW - $drawW) / 2.0)
-        $drawY = [int][math]::Round(($TargetH - $drawH) / 2.0)
-        $g.DrawImage($cleanBg, $drawX, $drawY, $drawW, $drawH)
-
-        # Posiziona il logo ELETTRONET ben sopra la taskbar (anche a 150%/200% DPI e su 16:10/21:9)
-        $logoTargetW = [int][math]::Round($TargetW * 0.105)
-        $logoTargetH = [int][math]::Round($logoTargetW * ($lh / [double]$lw))
-        $marginR     = [int][math]::Max(45, [math]::Round($TargetW * 0.035))
-        $marginB     = [int][math]::Max($TaskbarPx + 55, [math]::Round($TargetH * 0.12))
-        $g.DrawImage($logoBmp, ($TargetW - $logoTargetW - $marginR), ($TargetH - $logoTargetH - $marginB), $logoTargetW, $logoTargetH)
-        $g.Dispose()
-
-        $destBmp.Save($OutputPath, [System.Drawing.Imaging.ImageFormat]::Png)
-    }
-    finally {
-        if ($destBmp) { $destBmp.Dispose() }
-        if ($cleanBg) { $cleanBg.Dispose() }
-        if ($logoBmp) { $logoBmp.Dispose() }
-        if ($src)     { $src.Dispose() }
-        if ($ms)      { $ms.Dispose() }
-    }
-}
 '@
 
 # Carica Icona (locale prima, fallback GitHub)
@@ -1256,36 +1268,6 @@ function Test-HasNvidiaGpu {
     return [PSCustomObject]@{ Detected = $false; Name = $null }
 }
 
-function Get-DisplayMetrics {
-    $physW = 1920
-    $physH = 1080
-    try {
-        $vc = Get-CimInstance -ClassName Win32_VideoController -ErrorAction Stop |
-              Where-Object { $_.CurrentHorizontalResolution -gt 0 -and $_.CurrentVerticalResolution -gt 0 } |
-              Sort-Object -Property CurrentHorizontalResolution -Descending |
-              Select-Object -First 1
-        if ($vc) {
-            $physW = [int]$vc.CurrentHorizontalResolution
-            $physH = [int]$vc.CurrentVerticalResolution
-        }
-    }
-    catch {}
-
-    $taskbarPx = [int][math]::Round($physH * 0.067)
-    try {
-        $logH  = [System.Windows.SystemParameters]::PrimaryScreenHeight
-        $workH = [System.Windows.SystemParameters]::WorkArea.Height
-        if ($logH -gt 0 -and $workH -gt 0 -and $logH -ge $workH) {
-            $ratio = ($logH - $workH) / $logH
-            $calc  = [int][math]::Round($physH * $ratio)
-            if ($calc -gt 0) { $taskbarPx = $calc }
-        }
-    }
-    catch {}
-
-    return @{ Width = $physW; Height = $physH; TaskbarPx = $taskbarPx }
-}
-
 function Test-HasAmdRyzenCpu {
     try {
         $cpus = Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop
@@ -1302,7 +1284,8 @@ function Test-HasAmdRyzenCpu {
 # Barra Info Sistema: pulsante aggiorna
 (Get-Ctrl "BtnRefreshSysInfo").Add_Click({
         Update-SystemInfo
-        Write-Log "Informazioni di sistema aggiornate."
+        Update-TweakButtonStates
+        Write-Log "Informazioni di sistema e stato pulsanti aggiornati."
     })
 
 # Profilo 1-Click: Setup Nuovo PC
@@ -1339,15 +1322,14 @@ function Test-HasAmdRyzenCpu {
         $confirmMsg = "Avviare 'Setup Nuovo PC' (1-Click)?`n`n" +
                       "Verra eseguito in sequenza:`n" +
                       "1. Installazione $($setupPkgs.Count) pacchetti preset Lite (motore: $backend)$hwLines`n" +
-                      "2. Impostazione Sfondo Elettronet`n" +
-                      "3. Applicazione Info OEM Elettronet`n" +
-                      "4. Privacy & No Ads (stop pubblicita Start, Bing e telemetria)`n" +
-                      "5. Barra Windows 11 a sinistra`n" +
-                      "6. Icona 'Questo PC' sul desktop`n" +
-                      "7. Menu contestuale classico Windows 11`n" +
-                      "8. Mostra estensioni file e file nascosti`n" +
-                      "9. Piano energetico Prestazioni Elevate`n" +
-                      "10. Disattivazione BitLocker (se attivo sui dischi)`n`n" +
+                      "2. Applicazione Info OEM Elettronet`n" +
+                      "3. Privacy & No Ads (stop pubblicita Start, Bing e telemetria)`n" +
+                      "4. Barra Windows 11 a sinistra`n" +
+                      "5. Icona 'Questo PC' sul desktop`n" +
+                      "6. Menu contestuale classico Windows 11`n" +
+                      "7. Mostra estensioni file e file nascosti`n" +
+                      "8. Piano energetico Prestazioni Elevate`n" +
+                      "9. Disattivazione BitLocker (se attivo sui dischi)`n`n" +
                       "Continuare?"
 
         if ((Show-Msg $confirmMsg "Setup Nuovo PC (1-Click)" "Question" "YesNo") -ne [System.Windows.MessageBoxResult]::Yes) {
@@ -1366,14 +1348,14 @@ function Test-HasAmdRyzenCpu {
         }
 
         $sb = [scriptblock]::Create(@'
-param($Sync, $Packages, $Backend, $ScriptDir, $RepoBaseUrl, $DisplayMetrics)
+param($Sync, $Packages, $Backend, $ScriptDir)
 
 function Set-RegAsync ($Path, $Name, $Value, $Type = "DWord") {
     if (-not (Test-Path $Path)) { New-Item -Path $Path -Force | Out-Null }
     New-ItemProperty -Path $Path -Name $Name -Value $Value -PropertyType $Type -Force | Out-Null
 }
 
-$totalSteps = $Packages.Count + 6
+$totalSteps = $Packages.Count + 5
 $Sync.ProgressMax = $totalSteps
 $Sync.ProgressCurrent = 0
 $failed = @()
@@ -1397,52 +1379,7 @@ foreach ($pkg in $Packages) {
 
 if ($Sync.CancelRequested) { $Sync.Status = "Setup annullato."; return }
 
-# 2. Sfondo Elettronet (adattato automaticamente a risoluzione e DPI/taskbar)
-$step++
-$Sync.Status = "Setup [$step/$totalSteps]: Sfondo Elettronet..."
-Write-AsyncLog $Sync "[$step/$totalSteps] Impostazione Sfondo Elettronet adattato ($($DisplayMetrics.Width)x$($DisplayMetrics.Height), taskbar $($DisplayMetrics.TaskbarPx)px)..."
-try {
-    [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
-    $srcDest = "C:\ProgramData\Elettronet\SfondoElettronet.png"
-    $destDir = Split-Path -Path $srcDest -Parent
-    if (-not (Test-Path $destDir)) { New-Item -Path $destDir -ItemType Directory -Force | Out-Null }
-    Get-ChildItem -Path $destDir -Filter "SfondoElettronet_Adapted_*.png" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
-    $adaptedDest = Join-Path $destDir ("SfondoElettronet_Adapted_" + (Get-Date).ToString("yyyyMMddHHmmss") + ".png")
-    $localImg = Join-Path $ScriptDir "SfondoElettronet.png"
-    if (Test-Path $localImg) {
-        Copy-Item -Path $localImg -Destination $srcDest -Force
-    }
-    else {
-        Invoke-WebRequest -Uri "$RepoBaseUrl/SfondoElettronet.png" -OutFile $srcDest -UseBasicParsing -ErrorAction Stop
-    }
-
-    $finalWall = $srcDest
-    try {
-        New-AdaptiveWallpaperFile -SourcePath $srcDest -OutputPath $adaptedDest `
-            -TargetW $DisplayMetrics.Width -TargetH $DisplayMetrics.Height -TaskbarPx $DisplayMetrics.TaskbarPx
-        if (Test-Path $adaptedDest) { $finalWall = $adaptedDest }
-    }
-    catch {
-        Write-AsyncLog $Sync "Avviso adattamento sfondo (uso originale): $_"
-    }
-
-    Set-RegAsync "HKCU:\Control Panel\Desktop" "Wallpaper" $finalWall "String"
-    Set-RegAsync "HKCU:\Control Panel\Desktop" "WallpaperStyle" "10" "String"
-    Set-RegAsync "HKCU:\Control Panel\Desktop" "TileWallpaper" "0" "String"
-    if (-not ("Wallpaper.WinAPI" -as [type])) {
-        $code = '[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)] public static extern bool SystemParametersInfo(int uAction, int uParam, string lpvParam, int fuWinIni);'
-        Add-Type -MemberDefinition $code -Name WinAPI -Namespace Wallpaper
-    }
-    [Wallpaper.WinAPI]::SystemParametersInfo(20, 0, $finalWall, 3) | Out-Null
-    Write-AsyncLog $Sync "Sfondo Elettronet adattato applicato ($finalWall)."
-}
-catch {
-    $failed += "Sfondo Elettronet ($_)"
-    Write-AsyncLog $Sync "Errore Sfondo Elettronet: $_"
-}
-$Sync.ProgressCurrent = $step
-
-# 3. Info OEM Elettronet
+# 2. Info OEM Elettronet
 $step++
 $Sync.Status = "Setup [$step/$totalSteps]: Info OEM Elettronet..."
 Write-AsyncLog $Sync "[$step/$totalSteps] Applicazione Info OEM Elettronet..."
@@ -1597,16 +1534,14 @@ else {
 }
 '@)
 
-        $dispMetrics = Get-DisplayMetrics
         Start-AsyncTask -ScriptBlock $sb -Parameters @{
-            Packages       = $setupPkgs
-            Backend        = $backend
-            ScriptDir      = $scriptDir
-            RepoBaseUrl    = $repoBaseUrl
-            DisplayMetrics = $dispMetrics
+            Packages  = $setupPkgs
+            Backend   = $backend
+            ScriptDir = $scriptDir
         } -InitialStatus "Avvio Setup Nuovo PC..." -OnComplete {
             param($s)
             Update-SystemInfo
+            Update-TweakButtonStates
             if ($s.CancelRequested) {
                 Show-Msg "Setup Nuovo PC annullato." "Annullato" "Warning"
             }
@@ -1867,25 +1802,6 @@ $txtQuickPkg.Add_KeyDown({
         Start-InstalledCheck
     })
 
-(Get-Ctrl "BtnListInstalled").Add_Click({
-        $backend = Get-SelectedBackend
-        $sb = [scriptblock]::Create(@'
-param($Sync, $Backend)
-Write-AsyncLog $Sync "Recupero elenco pacchetti installati ($Backend)..."
-if ($Backend -eq "winget" -and (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
-    $null = Invoke-StreamedProcess -Sync $Sync -FileName "winget.exe" -Arguments "list --accept-source-agreements"
-}
-elseif (Get-Command choco.exe -ErrorAction SilentlyContinue) {
-    $null = Invoke-StreamedProcess -Sync $Sync -FileName "choco.exe" -Arguments "list"
-}
-else {
-    Write-AsyncLog $Sync "Nessun gestore pacchetti ($Backend) trovato."
-}
-$Sync.Status = "Elenco completato."
-'@)
-        Start-AsyncTask -ScriptBlock $sb -Parameters @{ Backend = $backend } -InitialStatus "Recupero lista ($backend)..." -Indeterminate $true
-    })
-
 # Installazione Asincrona
 (Get-Ctrl "BtnInstall").Add_Click({
         $selectedPkgs = @($packageEntries.Values | Where-Object { $_.CheckBox.IsChecked } | ForEach-Object {
@@ -2067,6 +1983,7 @@ $btnCancel.Add_Click({
             Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel" `
                               -Name "{20D04FE0-3AEA-1069-A2D8-08002B30309D}" -Value 0 -Type "DWord"
             Restart-Explorer
+            Update-TweakButtonStates
             Write-Log "Icona 'Questo PC' attivata e Explorer riavviato."
             Show-Msg "Icona 'Questo PC' attivata sul desktop."
         }
@@ -2137,6 +2054,7 @@ Write-AsyncLog $Sync "=== Scan & Repair completato ==="
         $highPerfGuid = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"
         & powercfg /s $highPerfGuid 2>$null
         if ($LASTEXITCODE -eq 0) {
+            Update-TweakButtonStates
             Write-Log "Power Plan: Prestazioni Elevate attivato."
             Show-Msg "Piano energetico 'Prestazioni Elevate' attivato."
             return
@@ -2147,6 +2065,7 @@ Write-AsyncLog $Sync "=== Scan & Repair completato ==="
             $newGuid = $Matches[1]
             & powercfg /s $newGuid 2>$null
             if ($LASTEXITCODE -eq 0) {
+                Update-TweakButtonStates
                 Write-Log "Power Plan: Prestazioni Elevate creato e attivato ($newGuid)."
                 Show-Msg "Piano energetico 'Prestazioni Elevate' creato e attivato."
                 return
@@ -2162,6 +2081,7 @@ Write-AsyncLog $Sync "=== Scan & Repair completato ==="
         try {
             Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications" `
                               -Name "GlobalUserDisabled" -Value 1 -Type "DWord"
+            Update-TweakButtonStates
             Write-Log "App in background disabilitate per l'utente corrente."
             Show-Msg "App in background disabilitate per l'utente corrente."
         }
@@ -2315,6 +2235,7 @@ else {
             Set-RegistryValue -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection" `
                               -Name "AllowTelemetry" -Value 0 -Type "DWord"
 
+            Update-TweakButtonStates
             Write-Log "Tweak Privacy & No Ads applicati (Start Ads, Esplora File, Bing Search, Advertising ID, Telemetria)."
             Show-Msg "Tweak Privacy & No Ads applicati con successo!`n(Per la ricerca Bing in Start puo servire riavviare Explorer o la sessione.)" "Privacy & No Ads"
         }
@@ -2590,6 +2511,7 @@ Write-AsyncLog $Sync "=== Reset Rete terminato ==="
             Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced" `
                               -Name "TaskbarAl" -Value 0 -Type "DWord"
             Restart-Explorer
+            Update-TweakButtonStates
             Write-Log "Barra delle applicazioni Win11 spostata a sinistra."
             Show-Msg "Barra delle applicazioni spostata a sinistra."
         }
@@ -2608,6 +2530,7 @@ Write-AsyncLog $Sync "=== Reset Rete terminato ==="
                 $ctxKey.Close()
             }
             Restart-Explorer
+            Update-TweakButtonStates
             Write-Log "Menu contestuale classico stile Windows 10 abilitato (doppia chiave 24H2/25H2/26H2 + Explorer riavviato)."
             Show-Msg "Menu contestuale classico (stile Windows 10) abilitato!"
         }
@@ -2624,6 +2547,7 @@ Write-AsyncLog $Sync "=== Reset Rete terminato ==="
             Set-RegistryValue -Path $advPath -Name "HideFileExt" -Value 0 -Type "DWord"
             Set-RegistryValue -Path $advPath -Name "Hidden"      -Value 1 -Type "DWord"
             Restart-Explorer
+            Update-TweakButtonStates
             Write-Log "Estensioni file e file nascosti abilitati in Esplora File (Explorer riavviato)."
             Show-Msg "Estensioni file e file nascosti attivati in Esplora File."
         }
@@ -2652,56 +2576,13 @@ Write-AsyncLog $Sync "=== Reset Rete terminato ==="
                 Set-RegistryValue -Path $oemPath -Name "Logo" -Value $sysLogo -Type "String"
             }
 
+            Update-TweakButtonStates
             Write-Log "Informazioni OEM Elettronet applicate nel registro."
             Show-Msg "Informazioni OEM Elettronet applicate nel registro."
         }
         catch {
             Write-Log "Errore OEM Info: $_"
             Show-Msg "Errore durante la scrittura OEM Info: $_" "Errore" "Error"
-        }
-    })
-
-# Rende disponibile New-AdaptiveWallpaperFile anche nel thread principale
-Invoke-Expression $runspaceHelpers
-
-# Utility: Sfondo Elettronet (adattato automaticamente a risoluzione schermo e DPI/taskbar)
-(Get-Ctrl "BtnWallpaper").Add_Click({
-        try {
-            $srcDest     = "C:\ProgramData\Elettronet\SfondoElettronet.png"
-            $destDir     = Split-Path -Path $srcDest -Parent
-            if (-not (Test-Path $destDir)) { New-Item -Path $destDir -ItemType Directory -Force | Out-Null }
-            Get-ChildItem -Path $destDir -Filter "SfondoElettronet_Adapted_*.png" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
-            $adaptedDest = Join-Path $destDir ("SfondoElettronet_Adapted_" + (Get-Date).ToString("yyyyMMddHHmmss") + ".png")
-            $dm          = Get-DisplayMetrics
-            Write-Log "Preparazione sfondo Elettronet adattato ($($dm.Width)x$($dm.Height), taskbar $($dm.TaskbarPx)px)..."
-            Get-RepoAsset -FileName "SfondoElettronet.png" -Destination $srcDest | Out-Null
-
-            $finalWall = $srcDest
-            try {
-                New-AdaptiveWallpaperFile -SourcePath $srcDest -OutputPath $adaptedDest `
-                    -TargetW $dm.Width -TargetH $dm.Height -TaskbarPx $dm.TaskbarPx
-                if (Test-Path $adaptedDest) { $finalWall = $adaptedDest }
-            }
-            catch {
-                Write-Log "Avviso adattamento sfondo (uso originale): $_"
-            }
-
-            Set-RegistryValue -Path "HKCU:\Control Panel\Desktop" -Name "Wallpaper"      -Value $finalWall -Type "String"
-            Set-RegistryValue -Path "HKCU:\Control Panel\Desktop" -Name "WallpaperStyle" -Value "10"       -Type "String"
-            Set-RegistryValue -Path "HKCU:\Control Panel\Desktop" -Name "TileWallpaper"  -Value "0"        -Type "String"
-
-            if (-not ("Wallpaper.WinAPI" -as [type])) {
-                $code = '[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)] public static extern bool SystemParametersInfo(int uAction, int uParam, string lpvParam, int fuWinIni);'
-                Add-Type -MemberDefinition $code -Name WinAPI -Namespace Wallpaper
-            }
-            [Wallpaper.WinAPI]::SystemParametersInfo(20, 0, $finalWall, 3) | Out-Null
-
-            Write-Log "Sfondo Elettronet adattato impostato ($($dm.Width)x$($dm.Height) -> $finalWall)."
-            Show-Msg "Sfondo Elettronet adattato al display ($($dm.Width)x$($dm.Height)) e applicato con successo!" "Sfondo Applicato"
-        }
-        catch {
-            Write-Log "Errore sfondo: $_"
-            Show-Msg "Errore impostazione sfondo: $_" "Errore" "Error"
         }
     })
 
@@ -3094,6 +2975,7 @@ function Show-DnsPanelDialog {
                 return
             }
 
+            Update-TweakButtonStates
             if ($disabledDrives.Count -gt 0) {
                 $msg = "Decrittografia BitLocker avviata su: $($disabledDrives -join ', ').`nL'operazione prosegue in background su Windows."
                 Write-Log $msg
@@ -3200,8 +3082,9 @@ function Start-UpdateCheckAsync {
         Start-Process "https://e-z.bio/richy88"
     })
 
-# Popola barra info sistema, messaggio di benvenuto e avvia check aggiornamenti silenzioso
+# Popola barra info sistema, stato pulsanti verdi, messaggio di benvenuto e avvia check aggiornamenti silenzioso
 Update-SystemInfo
+Update-TweakButtonStates
 Write-Log "RiccardoTool V$appVersion pronto. Catalogo caricato: $($catalog.packages.Count) pacchetti (v$($catalog.version))."
 Write-Log "Motori rilevati -> Chocolatey: $(if ($hasChoco) {'OK'} else {'Installazione su richiesta'}) | Winget: $(if ($hasWinget) {'OK'} else {'Non trovato'})."
 Start-UpdateCheckAsync
