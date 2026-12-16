@@ -2404,8 +2404,8 @@ function Show-TemperatureMonitorDialog {
 
         <!-- Azioni -->
         <DockPanel Grid.Row="3" Margin="0,12,0,0">
-            <Button Name="BtnLaunchHwInfo" Content="&#x1F4CA; Avvia / Installa HWiNFO64 (Sensori completi CPU)" Background="#1565C0" BorderBrush="#1565C0" FontWeight="SemiBold"
-                    ToolTip="Se la scheda madre non espone i sensori CPU a Windows, apre o installa HWiNFO64 per temperature per-core complete"/>
+            <Button Name="BtnLaunchHwInfo" Content="&#x1F4CA; Avvia LibreHardwareMonitor Portable (Tutti i sensori)" Background="#1565C0" BorderBrush="#1565C0" FontWeight="SemiBold"
+                    ToolTip="Scarica ed esegue in %TEMP% LibreHardwareMonitor Portable (zero installazione) per temperature CPU per-core, GPU, ventole e scheda madre"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Name="BtnTempRefreshNow" Content="&#x1F504; Aggiorna" Margin="0,0,6,0"/>
                 <Button Name="BtnTempClose" Content="Chiudi" Width="80"/>
@@ -2587,7 +2587,7 @@ function Show-TemperatureMonitorDialog {
             foreach ($a in $acpiItems) { & $addSensorRow $a.Name $a.Temp "Sensore BIOS/ACPI nativo" }
         }
         else {
-            & $addInfoNote "Questa scheda madre non espone i sensori CPU tramite Windows ACPI/WMI (comune su molti PC fissi Ryzen/Intel). Per temperature CPU per-core usa il pulsante HWiNFO64 qui sotto."
+            & $addInfoNote "Questa scheda madre non espone i sensori CPU tramite Windows ACPI/WMI (comune su molti PC fissi Ryzen/Intel). Per temperature CPU per-core usa LibreHardwareMonitor Portable qui sotto (nessuna installazione)."
         }
     }
 
@@ -2601,40 +2601,58 @@ function Show-TemperatureMonitorDialog {
     $dlg.FindName("BtnTempRefreshNow").Add_Click({ & $refreshTemps })
     $dlg.FindName("BtnTempClose").Add_Click({ $dlg.Close() })
     $dlg.FindName("BtnLaunchHwInfo").Add_Click({
-        $hwPaths = @(
-            "C:\Program Files\HWiNFO64\HWiNFO64.exe",
-            "C:\Program Files (x86)\HWiNFO64\HWiNFO64.exe"
-        )
-        $exe = $hwPaths | Where-Object { Test-Path $_ } | Select-Object -First 1
-        if ($exe) {
-            Start-Process $exe -ArgumentList "-sensors_only"
-            Write-Log "HWiNFO64 avviato in modalita solo sensori."
+        $lhmDir = Join-Path $env:TEMP "LibreHardwareMonitor"
+        $lhmExe = Join-Path $lhmDir "LibreHardwareMonitor.exe"
+        if (Test-Path $lhmExe) {
+            Start-Process $lhmExe
+            Write-Log "LibreHardwareMonitor Portable avviato da $lhmExe."
+            return
         }
-        else {
-            if ((Show-Msg "HWiNFO64 non e installato su questo PC. Vuoi installarlo ora in background?" "Installa HWiNFO64" "Question" "YesNo") -eq [System.Windows.MessageBoxResult]::Yes) {
-                $dlg.Close()
-                $backend = Get-SelectedBackend
-                $hwPkg = [PSCustomObject]@{ id = "hwinfo"; name = "HWiNFO64"; winget = "REALiX.HWiNFO"; choco = "hwinfo.install" }
-                $hwSb = [scriptblock]::Create(@'
-param($Sync, $Pkg, $Backend)
-Write-AsyncLog $Sync "=== Installazione HWiNFO64 ($Backend) ==="
-$Sync.Status = "Installazione HWiNFO64..."
-$err = Install-PackageWithFallback -Sync $Sync -Pkg $Pkg -Backend $Backend
-$Sync["ResultData"] = @{ Err = $err }
-$Sync.Status = if ($err) { "Errore installazione HWiNFO64." } else { "HWiNFO64 installato!" }
+
+        $dlg.Close()
+        $lhmSb = [scriptblock]::Create(@'
+param($Sync, $DestDir)
+Write-AsyncLog $Sync "Download LibreHardwareMonitor Portable da GitHub Releases (nessuna installazione)..."
+$Sync.Status = "Download LibreHardwareMonitor Portable..."
+try {
+    [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
+    $headers = @{ "User-Agent" = "RiccardoTool" }
+    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/LibreHardwareMonitor/LibreHardwareMonitor/releases/latest" -Headers $headers -TimeoutSec 15 -ErrorAction Stop
+    $asset = $rel.assets | Where-Object { $_.name -like "*net472*.zip" } | Select-Object -First 1
+    if (-not $asset) { $asset = $rel.assets | Where-Object { $_.name -like "*.zip" } | Select-Object -First 1 }
+    if (-not $asset) { throw "Archivio ZIP portable non trovato nella release GitHub." }
+
+    if (-not (Test-Path $DestDir)) { New-Item -Path $DestDir -ItemType Directory -Force | Out-Null }
+    $zipPath = Join-Path $DestDir $asset.name
+    Write-AsyncLog $Sync "Scaricamento $($asset.name)..."
+    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $zipPath -Headers $headers -UseBasicParsing -ErrorAction Stop
+
+    Write-AsyncLog $Sync "Estrazione in $DestDir..."
+    Expand-Archive -Path $zipPath -DestinationPath $DestDir -Force
+    Remove-Item -Path $zipPath -Force -ErrorAction SilentlyContinue
+
+    $exe = Get-ChildItem -Path $DestDir -Filter "LibreHardwareMonitor.exe" -Recurse | Select-Object -First 1
+    if (-not $exe) { throw "LibreHardwareMonitor.exe non trovato nell'archivio estratto." }
+
+    $Sync["ResultData"] = @{ Exe = $exe.FullName; Err = $null }
+    $Sync.Status = "LibreHardwareMonitor Portable pronto!"
+    Write-AsyncLog $Sync "LibreHardwareMonitor Portable estratto: $($exe.FullName)"
+}
+catch {
+    $Sync["ResultData"] = @{ Exe = $null; Err = $_.Exception.Message }
+    $Sync.Status = "Errore download LibreHardwareMonitor."
+    Write-AsyncLog $Sync "Errore LibreHardwareMonitor Portable: $_"
+}
 '@)
-                Start-AsyncTask -ScriptBlock $hwSb -Parameters @{ Pkg = $hwPkg; Backend = $backend } -InitialStatus "Installazione HWiNFO64..." -Indeterminate $true -OnComplete {
-                    param($s)
-                    if (-not $s.CancelRequested -and $null -ne $s["ResultData"]) {
-                        if (-not $s["ResultData"]["Err"]) {
-                            $p = @("C:\Program Files\HWiNFO64\HWiNFO64.exe", "C:\Program Files (x86)\HWiNFO64\HWiNFO64.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
-                            if ($p) { Start-Process $p -ArgumentList "-sensors_only" }
-                            Show-Msg "HWiNFO64 installato con successo!" "HWiNFO64"
-                        }
-                        else {
-                            Show-Msg "Errore installazione HWiNFO64: $($s['ResultData']['Err'])" "Errore" "Error"
-                        }
-                    }
+        Start-AsyncTask -ScriptBlock $lhmSb -Parameters @{ DestDir = $lhmDir } -InitialStatus "Download LibreHardwareMonitor Portable..." -Indeterminate $true -OnComplete {
+            param($s)
+            if (-not $s.CancelRequested -and $null -ne $s["ResultData"]) {
+                if ($s["ResultData"]["Exe"] -and (Test-Path $s["ResultData"]["Exe"])) {
+                    Start-Process $s["ResultData"]["Exe"]
+                    Write-Log "LibreHardwareMonitor Portable avviato (zero installazione sul PC)."
+                }
+                elseif ($s["ResultData"]["Err"]) {
+                    Show-Msg "Impossibile scaricare LibreHardwareMonitor Portable:`n$($s['ResultData']['Err'])" "Errore" "Error"
                 }
             }
         }
