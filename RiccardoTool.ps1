@@ -13,7 +13,7 @@ if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdent
         Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"" -Verb RunAs
     }
     else {
-        Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command `"irm $repoBaseUrl/RiccardoTool.ps1 | iex`"" -Verb RunAs
+        Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command `"irm '$repoBaseUrl/RiccardoTool.ps1?r=$(Get-Random)' | iex`"" -Verb RunAs
     }
     exit
 }
@@ -74,7 +74,7 @@ function Load-PackageCatalog {
     }
 
     try {
-        $resp = Invoke-WebRequest -Uri "$repoBaseUrl/packages.json" -UseBasicParsing -TimeoutSec 6 -ErrorAction Stop
+        $resp = Invoke-WebRequest -Uri "$repoBaseUrl/packages.json?r=$(Get-Random)" -UseBasicParsing -TimeoutSec 6 -ErrorAction Stop
         return ($resp.Content | ConvertFrom-Json)
     }
     catch {
@@ -603,7 +603,7 @@ function Get-RepoAsset {
         return $Destination
     }
 
-    $url = "$repoBaseUrl/$FileName"
+    $url = "$repoBaseUrl/$FileName?r=$(Get-Random)"
     Invoke-WebRequest -Uri $url -OutFile $Destination -UseBasicParsing -ErrorAction Stop
     return $Destination
 }
@@ -3038,7 +3038,7 @@ function Start-UpdateCheckAsync {
             param($Sync, $CurrentVersion, $RepoBaseUrl)
             try {
                 [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
-                $resp = Invoke-WebRequest -Uri "$RepoBaseUrl/RiccardoTool.ps1" -UseBasicParsing -TimeoutSec 4 -ErrorAction Stop
+                $resp = Invoke-WebRequest -Uri "$RepoBaseUrl/RiccardoTool.ps1?r=$(Get-Random)" -UseBasicParsing -TimeoutSec 4 -ErrorAction Stop
                 $head = $resp.Content.Substring(0, [math]::Min(600, $resp.Content.Length))
                 $remoteVer = $null
                 if ($head -match '\$appVersion\s*=\s*"(\d+\.\d+)"') {
