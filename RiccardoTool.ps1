@@ -446,6 +446,7 @@ $catalog = Load-PackageCatalog
                             <Button Name="BtnSysScan" Content="&#x1F50D; Scan &amp; Repair" MinWidth="135" ToolTip="Esegue CHKDSK, DISM e SFC nella console integrata"/>
                             <Button Name="BtnBatteryReport" Content="&#x1F50B; Report Batteria" MinWidth="135" ToolTip="Genera il report stato batteria (powercfg /batteryreport) e lo apre nel browser"/>
                             <Button Name="BtnDiskHealth" Content="&#x1F4BE; Salute Dischi" MinWidth="130" ToolTip="Controlla stato salute e contatori SMART dei dischi fisici"/>
+                            <Button Name="BtnTemperatures" Content="&#x1F321; Temperature" MinWidth="130" ToolTip="Monitor live di temperature (GPU NVIDIA, SSD/NVMe, zone termiche ACPI) e carico CPU/RAM"/>
                             <Button Name="BtnNetReset" Content="&#x1F310; Reset Rete" MinWidth="120" ToolTip="Esegue flush DNS, renew IP, reset Winsock e stack TCP/IP"/>
                             <Button Name="BtnExportPcReport" Content="&#x1F4C4; Esporta Scheda PC" MinWidth="150" ToolTip="Esporta una scheda tecnica HTML completa del PC sul Desktop e la apre nel browser"/>
                         </WrapPanel>
@@ -2326,6 +2327,324 @@ else {
             Show-Msg "Errore durante il controllo dei dischi: $_" "Errore" "Error"
         }
     })
+
+# Utility: Monitor Temperature & Sensori Live (WPF Dark)
+function Show-TemperatureMonitorDialog {
+    [xml]$tempXaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Monitor Temperature &amp; Sensori (Live) - RiccardoTool" Height="520" Width="620"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize" MinHeight="420" MinWidth="520"
+        Background="#1E1E1E" Foreground="White">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="#2D2D30"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="#3E3E42"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#3E3E42"/>
+                                <Setter TargetName="bd" Property="BorderBrush" Value="#4CC9F0"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="&#x1F321; Temperature &amp; Sensori (Live)" FontSize="19" FontWeight="Bold" Foreground="#4CC9F0" VerticalAlignment="Center"/>
+            <TextBlock Name="TxtTempUpdated" Text="Aggiornamento..." FontSize="11.5" Foreground="#888888" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+        </DockPanel>
+
+        <!-- Barra Carico CPU & RAM -->
+        <Border Grid.Row="1" Background="#252526" BorderBrush="#3E3E42" BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                    <TextBlock Name="TxtCpuLoad" Text="CPU Load: --%" FontSize="12.5" FontWeight="SemiBold" Foreground="#E0E0E0"/>
+                    <ProgressBar Name="BarCpuLoad" Height="7" Margin="0,4,0,0" Background="#141414" Foreground="#4CC9F0" Maximum="100" Value="0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                    <TextBlock Name="TxtRamLoad" Text="RAM: --" FontSize="12.5" FontWeight="SemiBold" Foreground="#E0E0E0"/>
+                    <ProgressBar Name="BarRamLoad" Height="7" Margin="0,4,0,0" Background="#141414" Foreground="#00E676" Maximum="100" Value="0"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Lista Sensori Temperatura -->
+        <Border Grid.Row="2" Background="#141414" BorderBrush="#3E3E42" BorderThickness="1" CornerRadius="8" Padding="10">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Name="TempSensorsPanel"/>
+            </ScrollViewer>
+        </Border>
+
+        <!-- Azioni -->
+        <DockPanel Grid.Row="3" Margin="0,12,0,0">
+            <Button Name="BtnLaunchHwInfo" Content="&#x1F4CA; Avvia / Installa HWiNFO64 (Sensori completi CPU)" Background="#1565C0" BorderBrush="#1565C0" FontWeight="SemiBold"
+                    ToolTip="Se la scheda madre non espone i sensori CPU a Windows, apre o installa HWiNFO64 per temperature per-core complete"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Name="BtnTempRefreshNow" Content="&#x1F504; Aggiorna" Margin="0,0,6,0"/>
+                <Button Name="BtnTempClose" Content="Chiudi" Width="80"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>
+"@
+
+    $tReader = New-Object System.Xml.XmlNodeReader $tempXaml
+    $dlg = [Windows.Markup.XamlReader]::Load($tReader)
+    $dlg.Owner = $window
+    if ($null -ne $window.Icon) { $dlg.Icon = $window.Icon }
+
+    $panelSensors = $dlg.FindName("TempSensorsPanel")
+    $txtUpdated   = $dlg.FindName("TxtTempUpdated")
+    $txtCpuLoad   = $dlg.FindName("TxtCpuLoad")
+    $barCpuLoad   = $dlg.FindName("BarCpuLoad")
+    $txtRamLoad   = $dlg.FindName("TxtRamLoad")
+    $barRamLoad   = $dlg.FindName("BarRamLoad")
+
+    $bc = [System.Windows.Media.BrushConverter]::new()
+    $brGreen  = $bc.ConvertFromString("#00E676")
+    $brYellow = $bc.ConvertFromString("#FFB300")
+    $brRed    = $bc.ConvertFromString("#FF5252")
+    $brCyan   = $bc.ConvertFromString("#4CC9F0")
+    $brGray   = $bc.ConvertFromString("#AAAAAA")
+    $brCard   = $bc.ConvertFromString("#252526")
+    $brBorder = $bc.ConvertFromString("#3E3E42")
+
+    $addHeader = {
+        param([string]$Title)
+        $tb = New-Object System.Windows.Controls.TextBlock
+        $tb.Text = $Title
+        $tb.Foreground = $brCyan
+        $tb.FontSize = 11.5
+        $tb.FontWeight = "Bold"
+        $tb.Margin = New-Object System.Windows.Thickness(2, 8, 2, 4)
+        $panelSensors.Children.Add($tb) | Out-Null
+    }
+
+    $addSensorRow = {
+        param([string]$Name, [double]$TempC, [string]$Extra = "")
+        $border = New-Object System.Windows.Controls.Border
+        $border.Background = $brCard
+        $border.BorderBrush = $brBorder
+        $border.BorderThickness = New-Object System.Windows.Thickness(1)
+        $border.CornerRadius = New-Object System.Windows.CornerRadius(6)
+        $border.Padding = New-Object System.Windows.Thickness(10, 6, 10, 6)
+        $border.Margin = New-Object System.Windows.Thickness(0, 2, 0, 3)
+
+        $dp = New-Object System.Windows.Controls.DockPanel
+        $tempTb = New-Object System.Windows.Controls.TextBlock
+        $tempTb.Text = "$([math]::Round($TempC, 1)) °C"
+        $tempTb.FontFamily = New-Object System.Windows.Media.FontFamily("Consolas")
+        $tempTb.FontSize = 15
+        $tempTb.FontWeight = "Bold"
+        $tempTb.VerticalAlignment = "Center"
+        $tempTb.Foreground = if ($TempC -ge 80) { $brRed } elseif ($TempC -ge 60) { $brYellow } else { $brGreen }
+        [System.Windows.Controls.DockPanel]::SetDock($tempTb, "Right")
+
+        $infoSp = New-Object System.Windows.Controls.StackPanel
+        $nameTb = New-Object System.Windows.Controls.TextBlock
+        $nameTb.Text = $Name
+        $nameTb.Foreground = [System.Windows.Media.Brushes]::White
+        $nameTb.FontSize = 13
+        $nameTb.FontWeight = "SemiBold"
+        $infoSp.Children.Add($nameTb) | Out-Null
+
+        if (-not [string]::IsNullOrWhiteSpace($Extra)) {
+            $extTb = New-Object System.Windows.Controls.TextBlock
+            $extTb.Text = $Extra
+            $extTb.Foreground = $brGray
+            $extTb.FontSize = 11.5
+            $infoSp.Children.Add($extTb) | Out-Null
+        }
+
+        $dp.Children.Add($tempTb) | Out-Null
+        $dp.Children.Add($infoSp) | Out-Null
+        $border.Child = $dp
+        $panelSensors.Children.Add($border) | Out-Null
+    }
+
+    $addInfoNote = {
+        param([string]$Text)
+        $tb = New-Object System.Windows.Controls.TextBlock
+        $tb.Text = $Text
+        $tb.Foreground = $brGray
+        $tb.FontSize = 12
+        $tb.TextWrapping = "Wrap"
+        $tb.Margin = New-Object System.Windows.Thickness(4, 2, 4, 6)
+        $panelSensors.Children.Add($tb) | Out-Null
+    }
+
+    $refreshTemps = {
+        $panelSensors.Children.Clear()
+        $txtUpdated.Text = "Aggiornato alle $((Get-Date).ToString('HH:mm:ss'))"
+
+        # Carico CPU & RAM
+        try {
+            $cpuPct = [int]((Get-CimInstance Win32_Processor -ErrorAction Stop | Measure-Object -Property LoadPercentage -Average).Average)
+            $txtCpuLoad.Text = "CPU Load: $cpuPct%"
+            $barCpuLoad.Value = [math]::Min(100, [math]::Max(0, $cpuPct))
+        } catch {}
+
+        try {
+            $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
+            $totGb  = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
+            $freeGb = [math]::Round($os.FreePhysicalMemory / 1MB, 1)
+            $usedGb = [math]::Round($totGb - $freeGb, 1)
+            $ramPct = if ($totGb -gt 0) { [int][math]::Round(($usedGb / $totGb) * 100) } else { 0 }
+            $txtRamLoad.Text = "RAM: $usedGb / $totGb GB ($ramPct%)"
+            $barRamLoad.Value = $ramPct
+        } catch {}
+
+        # 1. GPU NVIDIA (via nvidia-smi)
+        $nvSmi = Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue
+        if (-not $nvSmi -and (Test-Path "C:\Windows\System32\nvidia-smi.exe")) { $nvSmi = "C:\Windows\System32\nvidia-smi.exe" }
+        if ($nvSmi) {
+            try {
+                $nvOut = & nvidia-smi.exe --query-gpu=name,temperature.gpu,fan.speed,utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits 2>$null
+                if ($nvOut) {
+                    & $addHeader "GPU NVIDIA"
+                    foreach ($line in @($nvOut)) {
+                        $p = $line -split ','
+                        if ($p.Count -ge 2 -and ($p[1].Trim() -match '^\d+(\.\d+)?$')) {
+                            $gName = $p[0].Trim()
+                            $gTemp = [double]$p[1].Trim()
+                            $gFan  = if ($p.Count -ge 3 -and $p[2].Trim() -match '^\d+') { "Ventola: $($p[2].Trim())%" } else { "" }
+                            $gLoad = if ($p.Count -ge 4 -and $p[3].Trim() -match '^\d+') { "Carico: $($p[3].Trim())%" } else { "" }
+                            $gVram = if ($p.Count -ge 6 -and $p[4].Trim() -match '^\d+') { "VRAM: $($p[4].Trim())/$($p[5].Trim()) MB" } else { "" }
+                            $ext   = (@($gLoad, $gFan, $gVram) | Where-Object { $_ }) -join "  |  "
+                            & $addSensorRow $gName $gTemp $ext
+                        }
+                    }
+                }
+            } catch {}
+        }
+
+        # 2. Dischi SSD / NVMe / HDD (SMART nativo Windows)
+        if (Get-Command Get-PhysicalDisk -ErrorAction SilentlyContinue) {
+            $diskItems = @()
+            try {
+                foreach ($d in (Get-PhysicalDisk -ErrorAction SilentlyContinue)) {
+                    $rel = $d | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue
+                    if ($rel -and $null -ne $rel.Temperature -and $rel.Temperature -gt 0 -and $rel.Temperature -lt 150) {
+                        $extParts = @("$($d.MediaType)/$($d.BusType)", "Salute: $($d.HealthStatus)")
+                        if ($null -ne $rel.TemperatureMax -and $rel.TemperatureMax -gt 0) { $extParts += "Max: $($rel.TemperatureMax) °C" }
+                        if ($null -ne $rel.Wear) { $extParts += "Usura: $($rel.Wear)%" }
+                        $diskItems += [PSCustomObject]@{ Name = $d.FriendlyName; Temp = [double]$rel.Temperature; Extra = ($extParts -join "  |  ") }
+                    }
+                }
+            } catch {}
+            if ($diskItems.Count -gt 0) {
+                & $addHeader "DISCHI (NVMe / SSD / HDD)"
+                foreach ($di in $diskItems) { & $addSensorRow $di.Name $di.Temp $di.Extra }
+            }
+        }
+
+        # 3. Zone Termiche ACPI / CPU (esposte dal BIOS su portatili e molte schede madri)
+        $acpiItems = @()
+        try {
+            $zones = Get-CimInstance -Namespace "root\WMI" -ClassName "MSAcpi_ThermalZoneTemperature" -ErrorAction Stop
+            $idx = 0
+            foreach ($z in @($zones)) {
+                if ($z.CurrentTemperature -gt 2732) {
+                    $idx++
+                    $c = [math]::Round(($z.CurrentTemperature / 10.0) - 273.15, 1)
+                    if ($c -gt 5 -and $c -lt 130) {
+                        $zName = if ($z.InstanceName) { "Zona Termica ACPI #$idx ($($z.InstanceName -replace '_0$',''))" } else { "Zona Termica ACPI #$idx" }
+                        $acpiItems += [PSCustomObject]@{ Name = $zName; Temp = $c }
+                    }
+                }
+            }
+        } catch {}
+
+        & $addHeader "CPU / ZONE TERMICHE SISTEMA (ACPI)"
+        if ($acpiItems.Count -gt 0) {
+            foreach ($a in $acpiItems) { & $addSensorRow $a.Name $a.Temp "Sensore BIOS/ACPI nativo" }
+        }
+        else {
+            & $addInfoNote "Questa scheda madre non espone i sensori CPU tramite Windows ACPI/WMI (comune su molti PC fissi Ryzen/Intel). Per temperature CPU per-core usa il pulsante HWiNFO64 qui sotto."
+        }
+    }
+
+    & $refreshTemps
+
+    $tempTimer = New-Object System.Windows.Threading.DispatcherTimer
+    $tempTimer.Interval = [TimeSpan]::FromSeconds(2)
+    $tempTimer.Add_Tick({ & $refreshTemps })
+    $tempTimer.Start()
+
+    $dlg.FindName("BtnTempRefreshNow").Add_Click({ & $refreshTemps })
+    $dlg.FindName("BtnTempClose").Add_Click({ $dlg.Close() })
+    $dlg.FindName("BtnLaunchHwInfo").Add_Click({
+        $hwPaths = @(
+            "C:\Program Files\HWiNFO64\HWiNFO64.exe",
+            "C:\Program Files (x86)\HWiNFO64\HWiNFO64.exe"
+        )
+        $exe = $hwPaths | Where-Object { Test-Path $_ } | Select-Object -First 1
+        if ($exe) {
+            Start-Process $exe -ArgumentList "-sensors_only"
+            Write-Log "HWiNFO64 avviato in modalita solo sensori."
+        }
+        else {
+            if ((Show-Msg "HWiNFO64 non e installato su questo PC. Vuoi installarlo ora in background?" "Installa HWiNFO64" "Question" "YesNo") -eq [System.Windows.MessageBoxResult]::Yes) {
+                $dlg.Close()
+                $backend = Get-SelectedBackend
+                $hwPkg = [PSCustomObject]@{ id = "hwinfo"; name = "HWiNFO64"; winget = "REALiX.HWiNFO"; choco = "hwinfo.install" }
+                $hwSb = [scriptblock]::Create(@'
+param($Sync, $Pkg, $Backend)
+Write-AsyncLog $Sync "=== Installazione HWiNFO64 ($Backend) ==="
+$Sync.Status = "Installazione HWiNFO64..."
+$err = Install-PackageWithFallback -Sync $Sync -Pkg $Pkg -Backend $Backend
+$Sync["ResultData"] = @{ Err = $err }
+$Sync.Status = if ($err) { "Errore installazione HWiNFO64." } else { "HWiNFO64 installato!" }
+'@)
+                Start-AsyncTask -ScriptBlock $hwSb -Parameters @{ Pkg = $hwPkg; Backend = $backend } -InitialStatus "Installazione HWiNFO64..." -Indeterminate $true -OnComplete {
+                    param($s)
+                    if (-not $s.CancelRequested -and $null -ne $s["ResultData"]) {
+                        if (-not $s["ResultData"]["Err"]) {
+                            $p = @("C:\Program Files\HWiNFO64\HWiNFO64.exe", "C:\Program Files (x86)\HWiNFO64\HWiNFO64.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+                            if ($p) { Start-Process $p -ArgumentList "-sensors_only" }
+                            Show-Msg "HWiNFO64 installato con successo!" "HWiNFO64"
+                        }
+                        else {
+                            Show-Msg "Errore installazione HWiNFO64: $($s['ResultData']['Err'])" "Errore" "Error"
+                        }
+                    }
+                }
+            }
+        }
+    })
+
+    $dlg.Add_Closed({ $tempTimer.Stop() })
+    $null = $dlg.ShowDialog()
+}
+
+(Get-Ctrl "BtnTemperatures").Add_Click({ Show-TemperatureMonitorDialog })
 
 # Utility: Reset Rete Completo (asincrono)
 (Get-Ctrl "BtnNetReset").Add_Click({
