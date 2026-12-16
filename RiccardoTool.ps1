@@ -936,6 +936,74 @@ function Ensure-ChocoAsync ($Sync) {
     return $false
 }
 
+function Install-PackageWithFallback {
+    param(
+        [Parameter(Mandatory)]$Sync,
+        [Parameter(Mandatory)]$Pkg,
+        [Parameter(Mandatory)][string]$Backend
+    )
+    $hasWingetId = -not [string]::IsNullOrWhiteSpace($Pkg.winget)
+    $hasChocoId  = -not [string]::IsNullOrWhiteSpace($Pkg.choco)
+    $wingetAvail = [bool](Get-Command winget.exe -ErrorAction SilentlyContinue)
+    $wingetOkCodes = @(0, -1978335189)
+
+    if ($Backend -eq "winget") {
+        if ($hasWingetId -and $wingetAvail) {
+            $resW = Invoke-StreamedProcess -Sync $Sync -FileName "winget.exe" -Arguments "install --id $($Pkg.winget) -e --accept-package-agreements --accept-source-agreements --disable-interactivity"
+            if ($resW.ExitCode -in $wingetOkCodes) { return $null }
+            if ($Sync.CancelRequested) { return $null }
+
+            if ($hasChocoId) {
+                Write-AsyncLog $Sync "[FALLBACK] Winget fallito su '$($Pkg.name)' (exit $($resW.ExitCode)). Tentativo con Chocolatey ($($Pkg.choco))..."
+                if (Ensure-ChocoAsync $Sync) {
+                    $resC = Invoke-StreamedProcess -Sync $Sync -FileName "choco.exe" -Arguments "install $($Pkg.choco) -y"
+                    if ($resC.ExitCode -eq 0) {
+                        Write-AsyncLog $Sync "[FALLBACK] '$($Pkg.name)' installato con successo tramite Chocolatey!"
+                        return $null
+                    }
+                    return "$($Pkg.name) (winget exit $($resW.ExitCode), choco exit $($resC.ExitCode))"
+                }
+            }
+            return "$($Pkg.name) (winget exit $($resW.ExitCode))"
+        }
+        else {
+            if (-not $hasWingetId) {
+                Write-AsyncLog $Sync "$($Pkg.name) non ha ID Winget: uso Chocolatey ($($Pkg.choco))..."
+            }
+            if ($hasChocoId -and (Ensure-ChocoAsync $Sync)) {
+                $resC = Invoke-StreamedProcess -Sync $Sync -FileName "choco.exe" -Arguments "install $($Pkg.choco) -y"
+                if ($resC.ExitCode -eq 0) { return $null }
+                return "$($Pkg.name) (choco exit $($resC.ExitCode))"
+            }
+            return "$($Pkg.name) (motore non disponibile)"
+        }
+    }
+    else {
+        # Motore principale: Chocolatey, con fallback automatico su Winget in caso di errore
+        $chocoExit = $null
+        if ($hasChocoId -and (Ensure-ChocoAsync $Sync)) {
+            $resC = Invoke-StreamedProcess -Sync $Sync -FileName "choco.exe" -Arguments "install $($Pkg.choco) -y"
+            if ($resC.ExitCode -eq 0) { return $null }
+            if ($Sync.CancelRequested) { return $null }
+            $chocoExit = $resC.ExitCode
+        }
+
+        if ($hasWingetId -and $wingetAvail) {
+            $reason = if ($null -ne $chocoExit) { "exit $chocoExit" } else { "non disponibile" }
+            Write-AsyncLog $Sync "[FALLBACK] Chocolatey fallito su '$($Pkg.name)' ($reason). Tentativo automatico con Winget ($($Pkg.winget))..."
+            $resW = Invoke-StreamedProcess -Sync $Sync -FileName "winget.exe" -Arguments "install --id $($Pkg.winget) -e --accept-package-agreements --accept-source-agreements --disable-interactivity"
+            if ($resW.ExitCode -in $wingetOkCodes) {
+                Write-AsyncLog $Sync "[FALLBACK] '$($Pkg.name)' installato con successo tramite Winget!"
+                return $null
+            }
+            return "$($Pkg.name) (choco $reason, winget exit $($resW.ExitCode))"
+        }
+
+        if ($null -ne $chocoExit) { return "$($Pkg.name) (choco exit $chocoExit)" }
+        return "$($Pkg.name) (Chocolatey non disponibile)"
+    }
+}
+
 function New-AdaptiveWallpaperFile {
     param(
         [Parameter(Mandatory)][string]$SourcePath,
@@ -945,9 +1013,12 @@ function New-AdaptiveWallpaperFile {
         [int]$TaskbarPx = 72
     )
     Add-Type -AssemblyName System.Drawing
-    $src = $null; $logoBmp = $null; $cleanBg = $null; $destBmp = $null
+    $ms = $null; $src = $null; $logoBmp = $null; $cleanBg = $null; $destBmp = $null
     try {
-        $src = New-Object System.Drawing.Bitmap($SourcePath)
+        # Carica da MemoryStream per evitare lock su disco
+        $bytes = [System.IO.File]::ReadAllBytes($SourcePath)
+        $ms    = New-Object System.IO.MemoryStream(,$bytes)
+        $src   = New-Object System.Drawing.Bitmap($ms)
 
         # Coordinate logo ELETTRONET proporzionate all'immagine sorgente (1920x1080)
         $sx = $src.Width / 1920.0
@@ -999,11 +1070,11 @@ function New-AdaptiveWallpaperFile {
         $drawY = [int][math]::Round(($TargetH - $drawH) / 2.0)
         $g.DrawImage($cleanBg, $drawX, $drawY, $drawW, $drawH)
 
-        # Posiziona il logo ELETTRONET in area sicura sopra la taskbar (anche a 150%/200% DPI e su 16:10/21:9)
-        $logoTargetW = [int][math]::Round($TargetW * 0.115)
+        # Posiziona il logo ELETTRONET ben sopra la taskbar (anche a 150%/200% DPI e su 16:10/21:9)
+        $logoTargetW = [int][math]::Round($TargetW * 0.105)
         $logoTargetH = [int][math]::Round($logoTargetW * ($lh / [double]$lw))
-        $marginR     = [int][math]::Max(28, [math]::Round($TargetW * 0.025))
-        $marginB     = [int][math]::Max($TaskbarPx + 24, [math]::Round($TargetH * 0.085))
+        $marginR     = [int][math]::Max(45, [math]::Round($TargetW * 0.035))
+        $marginB     = [int][math]::Max($TaskbarPx + 55, [math]::Round($TargetH * 0.12))
         $g.DrawImage($logoBmp, ($TargetW - $logoTargetW - $marginR), ($TargetH - $logoTargetH - $marginB), $logoTargetW, $logoTargetH)
         $g.Dispose()
 
@@ -1014,6 +1085,7 @@ function New-AdaptiveWallpaperFile {
         if ($cleanBg) { $cleanBg.Dispose() }
         if ($logoBmp) { $logoBmp.Dispose() }
         if ($src)     { $src.Dispose() }
+        if ($ms)      { $ms.Dispose() }
     }
 }
 '@
@@ -1318,22 +1390,8 @@ foreach ($pkg in $Packages) {
     $Sync.Status = "Setup [$step/$totalSteps]: Installazione $($pkg.name)..."
     Write-AsyncLog $Sync "[$step/$totalSteps] Installazione $($pkg.name)..."
 
-    $useWinget = ($Backend -eq "winget") -and (-not [string]::IsNullOrWhiteSpace($pkg.winget)) -and (Get-Command winget.exe -ErrorAction SilentlyContinue)
-    if ($useWinget) {
-        $res = Invoke-StreamedProcess -Sync $Sync -FileName "winget.exe" -Arguments "install --id $($pkg.winget) -e --accept-package-agreements --accept-source-agreements --disable-interactivity"
-        if ($res.ExitCode -ne 0 -and $res.ExitCode -ne -1978335189) {
-            $failed += "$($pkg.name) (winget exit $($res.ExitCode))"
-        }
-    }
-    else {
-        if (Ensure-ChocoAsync $Sync) {
-            $res = Invoke-StreamedProcess -Sync $Sync -FileName "choco.exe" -Arguments "install $($pkg.choco) -y"
-            if ($res.ExitCode -ne 0) { $failed += "$($pkg.name) (choco exit $($res.ExitCode))" }
-        }
-        else {
-            $failed += "$($pkg.name) (Chocolatey non disponibile)"
-        }
-    }
+    $errMsg = Install-PackageWithFallback -Sync $Sync -Pkg $pkg -Backend $Backend
+    if ($errMsg) { $failed += $errMsg }
     $Sync.ProgressCurrent = $step
 }
 
@@ -1346,9 +1404,10 @@ Write-AsyncLog $Sync "[$step/$totalSteps] Impostazione Sfondo Elettronet adattat
 try {
     [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
     $srcDest = "C:\ProgramData\Elettronet\SfondoElettronet.png"
-    $adaptedDest = "C:\ProgramData\Elettronet\SfondoElettronet_Adapted.png"
     $destDir = Split-Path -Path $srcDest -Parent
     if (-not (Test-Path $destDir)) { New-Item -Path $destDir -ItemType Directory -Force | Out-Null }
+    Get-ChildItem -Path $destDir -Filter "SfondoElettronet_Adapted_*.png" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    $adaptedDest = Join-Path $destDir ("SfondoElettronet_Adapted_" + (Get-Date).ToString("yyyyMMddHHmmss") + ".png")
     $localImg = Join-Path $ScriptDir "SfondoElettronet.png"
     if (Test-Path $localImg) {
         Copy-Item -Path $localImg -Destination $srcDest -Force
@@ -1448,7 +1507,11 @@ try {
     Set-RegAsync $advPath "HideFileExt" 0 "DWord"
     Set-RegAsync $advPath "Hidden" 1 "DWord"
     Set-RegAsync "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel" "{20D04FE0-3AEA-1069-A2D8-08002B30309D}" 0 "DWord"
-    & reg.exe add "HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32" /f /ve | Out-Null
+    foreach ($clsid in @("{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}", "{51668040-5e31-4023-bbe3-149163bd80f1}")) {
+        $ctxKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey("Software\Classes\CLSID\$clsid\InprocServer32")
+        $ctxKey.SetValue("", "", [Microsoft.Win32.RegistryValueKind]::String)
+        $ctxKey.Close()
+    }
     Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 700
     if (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process "explorer.exe" }
@@ -1852,30 +1915,8 @@ foreach ($pkg in $Packages) {
     $Sync.Status = "Installazione: $($pkg.name) ($i/$($Packages.Count))"
     Write-AsyncLog $Sync "=== [$i/$($Packages.Count)] Installazione $($pkg.name) ==="
 
-    $useWinget = ($Backend -eq "winget") -and (-not [string]::IsNullOrWhiteSpace($pkg.winget)) -and (Get-Command winget.exe -ErrorAction SilentlyContinue)
-
-    if ($useWinget) {
-        $args = "install --id $($pkg.winget) -e --accept-package-agreements --accept-source-agreements --disable-interactivity"
-        $res = Invoke-StreamedProcess -Sync $Sync -FileName "winget.exe" -Arguments $args
-        # 0 = OK, -1978335189 = gia installato / nessun aggiornamento disponibile
-        if ($res.ExitCode -ne 0 -and $res.ExitCode -ne -1978335189) {
-            $failed += "$($pkg.name) (winget exit $($res.ExitCode))"
-        }
-    }
-    else {
-        if ($Backend -eq "winget" -and [string]::IsNullOrWhiteSpace($pkg.winget)) {
-            Write-AsyncLog $Sync "$($pkg.name) non ha ID Winget: fallback su Chocolatey..."
-        }
-        if (Ensure-ChocoAsync $Sync) {
-            $res = Invoke-StreamedProcess -Sync $Sync -FileName "choco.exe" -Arguments "install $($pkg.choco) -y"
-            if ($res.ExitCode -ne 0) {
-                $failed += "$($pkg.name) (choco exit $($res.ExitCode))"
-            }
-        }
-        else {
-            $failed += "$($pkg.name) (Chocolatey non disponibile)"
-        }
-    }
+    $errMsg = Install-PackageWithFallback -Sync $Sync -Pkg $pkg -Backend $Backend
+    if ($errMsg) { $failed += $errMsg }
 
     $Sync.ProgressCurrent = $i
 }
@@ -2558,13 +2599,17 @@ Write-AsyncLog $Sync "=== Reset Rete terminato ==="
         }
     })
 
-# Utility: Menu Contestuale Classico Windows 11
+# Utility: Menu Contestuale Classico Windows 11 (tasto destro stile Windows 10, compatibile anche 25H2/26H2)
 (Get-Ctrl "BtnClassicMenu").Add_Click({
         try {
-            & reg.exe add "HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32" /f /ve | Out-Null
+            foreach ($clsid in @("{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}", "{51668040-5e31-4023-bbe3-149163bd80f1}")) {
+                $ctxKey = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey("Software\Classes\CLSID\$clsid\InprocServer32")
+                $ctxKey.SetValue("", "", [Microsoft.Win32.RegistryValueKind]::String)
+                $ctxKey.Close()
+            }
             Restart-Explorer
-            Write-Log "Menu contestuale classico Windows 11 ripristinato (Explorer riavviato)."
-            Show-Msg "Menu contestuale classico di Windows 11 ripristinato."
+            Write-Log "Menu contestuale classico stile Windows 10 abilitato (doppia chiave 24H2/25H2/26H2 + Explorer riavviato)."
+            Show-Msg "Menu contestuale classico (stile Windows 10) abilitato!"
         }
         catch {
             Write-Log "Errore ripristino menu classico: $_"
@@ -2623,7 +2668,10 @@ Invoke-Expression $runspaceHelpers
 (Get-Ctrl "BtnWallpaper").Add_Click({
         try {
             $srcDest     = "C:\ProgramData\Elettronet\SfondoElettronet.png"
-            $adaptedDest = "C:\ProgramData\Elettronet\SfondoElettronet_Adapted.png"
+            $destDir     = Split-Path -Path $srcDest -Parent
+            if (-not (Test-Path $destDir)) { New-Item -Path $destDir -ItemType Directory -Force | Out-Null }
+            Get-ChildItem -Path $destDir -Filter "SfondoElettronet_Adapted_*.png" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+            $adaptedDest = Join-Path $destDir ("SfondoElettronet_Adapted_" + (Get-Date).ToString("yyyyMMddHHmmss") + ".png")
             $dm          = Get-DisplayMetrics
             Write-Log "Preparazione sfondo Elettronet adattato ($($dm.Width)x$($dm.Height), taskbar $($dm.TaskbarPx)px)..."
             Get-RepoAsset -FileName "SfondoElettronet.png" -Destination $srcDest | Out-Null
