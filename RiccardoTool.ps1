@@ -1,18 +1,26 @@
-# RiccardoTool Modern V3.1
+# RiccardoTool Modern V3.2
 # Based on V0.8 by Riccardo Plehan
-# V3.1: System Info Bar, 1-Click "Setup Nuovo PC" macro, async Runspace engine,
-#       live log console, Chocolatey/Winget dual engine, external packages.json catalog.
+# V3.2: System Info Bar, 1-Click "Setup Nuovo PC", Quick Search & Install, Modern WPF DNS Panel,
+#       Diagnostics & PC Report, async Runspace engine, live log console, Chocolatey/Winget dual engine.
 
-# --- 1. Controllo Privilegi di Amministratore ---
+$appVersion  = "3.2"
+$repoBaseUrl = "https://raw.githubusercontent.com/RC8Dev/WinTools/main"
+
+# --- 1. Controllo Privilegi di Amministratore (supporta sia file locale sia avvio remoto irm | iex) ---
 if (-not ([Security.Principal.WindowsPrincipal] [Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Host "Richiesta permessi di amministratore..." -ForegroundColor Yellow
-    Start-Process powershell.exe "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"" -Verb RunAs
+    if (-not [string]::IsNullOrWhiteSpace($PSCommandPath) -and (Test-Path $PSCommandPath)) {
+        Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"" -Verb RunAs
+    }
+    else {
+        Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command `"irm $repoBaseUrl/RiccardoTool.ps1 | iex`"" -Verb RunAs
+    }
     exit
 }
 
 # --- 2. Setup Ambiente ---
 Write-Host "Tool Created By Riccardo Plehan - Social ---> https://e-z.bio/richy88"
-Write-Host "Avvio RiccardoTool V3.0..."
+Write-Host "Avvio RiccardoTool V$appVersion..."
 Write-Host "  _____   _____ ___  
  |  __ \ / ____/ _ \ 
  | |__) | |   | (_) |
@@ -25,7 +33,6 @@ Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
 
 $scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
-$repoBaseUrl = "https://raw.githubusercontent.com/RC8Dev/WinTools/main"
 
 # Forza TLS 1.2 per download affidabili su Windows 10/11
 [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
@@ -493,7 +500,10 @@ $catalog = Load-PackageCatalog
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0" Margin="0,0,0,4">
                         <TextBlock Text="&#x1F4DF; Console Output (Live)" Foreground="#4CC9F0" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
-                        <Button Name="BtnClearLog" Content="Pulisci" HorizontalAlignment="Right" Padding="8,2" Margin="0" FontSize="11.5" Background="#2D2D30"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Name="BtnSaveLog" Content="&#x1F4BE; Salva Log" Padding="8,2" Margin="0,0,6,0" FontSize="11.5" Background="#2D2D30" ToolTip="Salva il contenuto della console in un file .txt sul Desktop"/>
+                            <Button Name="BtnClearLog" Content="Pulisci" Padding="8,2" Margin="0" FontSize="11.5" Background="#2D2D30"/>
+                        </StackPanel>
                     </DockPanel>
                     <TextBox Name="LogConsole" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
                              FontFamily="Consolas" FontSize="12" Background="#0F0F0F" Foreground="#D4D4D4"
@@ -925,6 +935,87 @@ function Ensure-ChocoAsync ($Sync) {
     }
     return $false
 }
+
+function New-AdaptiveWallpaperFile {
+    param(
+        [Parameter(Mandatory)][string]$SourcePath,
+        [Parameter(Mandatory)][string]$OutputPath,
+        [int]$TargetW = 1920,
+        [int]$TargetH = 1080,
+        [int]$TaskbarPx = 72
+    )
+    Add-Type -AssemblyName System.Drawing
+    $src = $null; $logoBmp = $null; $cleanBg = $null; $destBmp = $null
+    try {
+        $src = New-Object System.Drawing.Bitmap($SourcePath)
+
+        # Coordinate logo ELETTRONET proporzionate all'immagine sorgente (1920x1080)
+        $sx = $src.Width / 1920.0
+        $sy = $src.Height / 1080.0
+        $lx = [int][math]::Round(1698 * $sx)
+        $ly = [int][math]::Round(976 * $sy)
+        $lw = [int][math]::Min($src.Width - $lx, [math]::Round(216 * $sx))
+        $lh = [int][math]::Min($src.Height - $ly, [math]::Round(68 * $sy))
+
+        # Estrae logo con sfondo trasparente (alpha-matting pulito sullo sfondo azzurro)
+        $logoBmp = New-Object System.Drawing.Bitmap($lw, $lh, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $bgRef = $src.GetPixel([math]::Min($src.Width - 1, $lx + $lw - 10), [math]::Max(0, $ly - 30))
+        for ($y = 0; $y -lt $lh; $y++) {
+            for ($x = 0; $x -lt $lw; $x++) {
+                $p = $src.GetPixel($lx + $x, $ly + $y)
+                $dist = [math]::Abs($p.R - $bgRef.R) + [math]::Abs($p.G - $bgRef.G) + [math]::Abs($p.B - $bgRef.B)
+                if ($dist -le 18) {
+                    $logoBmp.SetPixel($x, $y, [System.Drawing.Color]::FromArgb(0, $p.R, $p.G, $p.B))
+                }
+                elseif ($dist -lt 45) {
+                    $alpha = [int](($dist - 18) * 255 / 27)
+                    $logoBmp.SetPixel($x, $y, [System.Drawing.Color]::FromArgb($alpha, $p.R, $p.G, $p.B))
+                }
+                else {
+                    $logoBmp.SetPixel($x, $y, $p)
+                }
+            }
+        }
+
+        # Rimuove il logo originale dallo sfondo sostituendolo con lo sfondo pulito subito sopra
+        $cleanBg = New-Object System.Drawing.Bitmap($src)
+        $gClean = [System.Drawing.Graphics]::FromImage($cleanBg)
+        $dstRect = [System.Drawing.Rectangle]::new($lx, $ly, $lw, $lh)
+        $srcRect = [System.Drawing.Rectangle]::new($lx, [math]::Max(0, ($ly - $lh - 10)), $lw, $lh)
+        $gClean.DrawImage($src, $dstRect, $srcRect, [System.Drawing.GraphicsUnit]::Pixel)
+        $gClean.Dispose()
+
+        # Compone lo sfondo alla risoluzione esatta del monitor (Fill / cover senza bande nere)
+        $destBmp = New-Object System.Drawing.Bitmap($TargetW, $TargetH, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $g = [System.Drawing.Graphics]::FromImage($destBmp)
+        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $g.SmoothingMode     = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+        $g.PixelOffsetMode   = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+
+        $scale = [math]::Max($TargetW / [double]$cleanBg.Width, $TargetH / [double]$cleanBg.Height)
+        $drawW = [int][math]::Round($cleanBg.Width * $scale)
+        $drawH = [int][math]::Round($cleanBg.Height * $scale)
+        $drawX = [int][math]::Round(($TargetW - $drawW) / 2.0)
+        $drawY = [int][math]::Round(($TargetH - $drawH) / 2.0)
+        $g.DrawImage($cleanBg, $drawX, $drawY, $drawW, $drawH)
+
+        # Posiziona il logo ELETTRONET in area sicura sopra la taskbar (anche a 150%/200% DPI e su 16:10/21:9)
+        $logoTargetW = [int][math]::Round($TargetW * 0.115)
+        $logoTargetH = [int][math]::Round($logoTargetW * ($lh / [double]$lw))
+        $marginR     = [int][math]::Max(28, [math]::Round($TargetW * 0.025))
+        $marginB     = [int][math]::Max($TaskbarPx + 24, [math]::Round($TargetH * 0.085))
+        $g.DrawImage($logoBmp, ($TargetW - $logoTargetW - $marginR), ($TargetH - $logoTargetH - $marginB), $logoTargetW, $logoTargetH)
+        $g.Dispose()
+
+        $destBmp.Save($OutputPath, [System.Drawing.Imaging.ImageFormat]::Png)
+    }
+    finally {
+        if ($destBmp) { $destBmp.Dispose() }
+        if ($cleanBg) { $cleanBg.Dispose() }
+        if ($logoBmp) { $logoBmp.Dispose() }
+        if ($src)     { $src.Dispose() }
+    }
+}
 '@
 
 # Carica Icona (locale prima, fallback GitHub)
@@ -1093,6 +1184,36 @@ function Test-HasNvidiaGpu {
     return [PSCustomObject]@{ Detected = $false; Name = $null }
 }
 
+function Get-DisplayMetrics {
+    $physW = 1920
+    $physH = 1080
+    try {
+        $vc = Get-CimInstance -ClassName Win32_VideoController -ErrorAction Stop |
+              Where-Object { $_.CurrentHorizontalResolution -gt 0 -and $_.CurrentVerticalResolution -gt 0 } |
+              Sort-Object -Property CurrentHorizontalResolution -Descending |
+              Select-Object -First 1
+        if ($vc) {
+            $physW = [int]$vc.CurrentHorizontalResolution
+            $physH = [int]$vc.CurrentVerticalResolution
+        }
+    }
+    catch {}
+
+    $taskbarPx = [int][math]::Round($physH * 0.067)
+    try {
+        $logH  = [System.Windows.SystemParameters]::PrimaryScreenHeight
+        $workH = [System.Windows.SystemParameters]::WorkArea.Height
+        if ($logH -gt 0 -and $workH -gt 0 -and $logH -ge $workH) {
+            $ratio = ($logH - $workH) / $logH
+            $calc  = [int][math]::Round($physH * $ratio)
+            if ($calc -gt 0) { $taskbarPx = $calc }
+        }
+    }
+    catch {}
+
+    return @{ Width = $physW; Height = $physH; TaskbarPx = $taskbarPx }
+}
+
 function Test-HasAmdRyzenCpu {
     try {
         $cpus = Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop
@@ -1173,7 +1294,7 @@ function Test-HasAmdRyzenCpu {
         }
 
         $sb = [scriptblock]::Create(@'
-param($Sync, $Packages, $Backend, $ScriptDir, $RepoBaseUrl)
+param($Sync, $Packages, $Backend, $ScriptDir, $RepoBaseUrl, $DisplayMetrics)
 
 function Set-RegAsync ($Path, $Name, $Value, $Type = "DWord") {
     if (-not (Test-Path $Path)) { New-Item -Path $Path -Force | Out-Null }
@@ -1218,31 +1339,43 @@ foreach ($pkg in $Packages) {
 
 if ($Sync.CancelRequested) { $Sync.Status = "Setup annullato."; return }
 
-# 2. Sfondo Elettronet
+# 2. Sfondo Elettronet (adattato automaticamente a risoluzione e DPI/taskbar)
 $step++
 $Sync.Status = "Setup [$step/$totalSteps]: Sfondo Elettronet..."
-Write-AsyncLog $Sync "[$step/$totalSteps] Impostazione Sfondo Elettronet..."
+Write-AsyncLog $Sync "[$step/$totalSteps] Impostazione Sfondo Elettronet adattato ($($DisplayMetrics.Width)x$($DisplayMetrics.Height), taskbar $($DisplayMetrics.TaskbarPx)px)..."
 try {
     [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
-    $dest = "C:\ProgramData\Elettronet\SfondoElettronet.png"
-    $destDir = Split-Path -Path $dest -Parent
+    $srcDest = "C:\ProgramData\Elettronet\SfondoElettronet.png"
+    $adaptedDest = "C:\ProgramData\Elettronet\SfondoElettronet_Adapted.png"
+    $destDir = Split-Path -Path $srcDest -Parent
     if (-not (Test-Path $destDir)) { New-Item -Path $destDir -ItemType Directory -Force | Out-Null }
     $localImg = Join-Path $ScriptDir "SfondoElettronet.png"
     if (Test-Path $localImg) {
-        Copy-Item -Path $localImg -Destination $dest -Force
+        Copy-Item -Path $localImg -Destination $srcDest -Force
     }
     else {
-        Invoke-WebRequest -Uri "$RepoBaseUrl/SfondoElettronet.png" -OutFile $dest -UseBasicParsing -ErrorAction Stop
+        Invoke-WebRequest -Uri "$RepoBaseUrl/SfondoElettronet.png" -OutFile $srcDest -UseBasicParsing -ErrorAction Stop
     }
-    Set-RegAsync "HKCU:\Control Panel\Desktop" "Wallpaper" $dest "String"
+
+    $finalWall = $srcDest
+    try {
+        New-AdaptiveWallpaperFile -SourcePath $srcDest -OutputPath $adaptedDest `
+            -TargetW $DisplayMetrics.Width -TargetH $DisplayMetrics.Height -TaskbarPx $DisplayMetrics.TaskbarPx
+        if (Test-Path $adaptedDest) { $finalWall = $adaptedDest }
+    }
+    catch {
+        Write-AsyncLog $Sync "Avviso adattamento sfondo (uso originale): $_"
+    }
+
+    Set-RegAsync "HKCU:\Control Panel\Desktop" "Wallpaper" $finalWall "String"
     Set-RegAsync "HKCU:\Control Panel\Desktop" "WallpaperStyle" "10" "String"
     Set-RegAsync "HKCU:\Control Panel\Desktop" "TileWallpaper" "0" "String"
     if (-not ("Wallpaper.WinAPI" -as [type])) {
         $code = '[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)] public static extern bool SystemParametersInfo(int uAction, int uParam, string lpvParam, int fuWinIni);'
         Add-Type -MemberDefinition $code -Name WinAPI -Namespace Wallpaper
     }
-    [Wallpaper.WinAPI]::SystemParametersInfo(20, 0, $dest, 3) | Out-Null
-    Write-AsyncLog $Sync "Sfondo Elettronet applicato."
+    [Wallpaper.WinAPI]::SystemParametersInfo(20, 0, $finalWall, 3) | Out-Null
+    Write-AsyncLog $Sync "Sfondo Elettronet adattato applicato ($finalWall)."
 }
 catch {
     $failed += "Sfondo Elettronet ($_)"
@@ -1401,11 +1534,13 @@ else {
 }
 '@)
 
+        $dispMetrics = Get-DisplayMetrics
         Start-AsyncTask -ScriptBlock $sb -Parameters @{
-            Packages    = $setupPkgs
-            Backend     = $backend
-            ScriptDir   = $scriptDir
-            RepoBaseUrl = $repoBaseUrl
+            Packages       = $setupPkgs
+            Backend        = $backend
+            ScriptDir      = $scriptDir
+            RepoBaseUrl    = $repoBaseUrl
+            DisplayMetrics = $dispMetrics
         } -InitialStatus "Avvio Setup Nuovo PC..." -OnComplete {
             param($s)
             Update-SystemInfo
@@ -2481,25 +2616,40 @@ Write-AsyncLog $Sync "=== Reset Rete terminato ==="
         }
     })
 
-# Utility: Sfondo Elettronet
+# Rende disponibile New-AdaptiveWallpaperFile anche nel thread principale
+Invoke-Expression $runspaceHelpers
+
+# Utility: Sfondo Elettronet (adattato automaticamente a risoluzione schermo e DPI/taskbar)
 (Get-Ctrl "BtnWallpaper").Add_Click({
         try {
-            $dest = "C:\ProgramData\Elettronet\SfondoElettronet.png"
-            Write-Log "Preparazione sfondo Elettronet..."
-            Get-RepoAsset -FileName "SfondoElettronet.png" -Destination $dest | Out-Null
+            $srcDest     = "C:\ProgramData\Elettronet\SfondoElettronet.png"
+            $adaptedDest = "C:\ProgramData\Elettronet\SfondoElettronet_Adapted.png"
+            $dm          = Get-DisplayMetrics
+            Write-Log "Preparazione sfondo Elettronet adattato ($($dm.Width)x$($dm.Height), taskbar $($dm.TaskbarPx)px)..."
+            Get-RepoAsset -FileName "SfondoElettronet.png" -Destination $srcDest | Out-Null
 
-            Set-RegistryValue -Path "HKCU:\Control Panel\Desktop" -Name "Wallpaper"      -Value $dest -Type "String"
-            Set-RegistryValue -Path "HKCU:\Control Panel\Desktop" -Name "WallpaperStyle" -Value "10"  -Type "String"
-            Set-RegistryValue -Path "HKCU:\Control Panel\Desktop" -Name "TileWallpaper"  -Value "0"   -Type "String"
+            $finalWall = $srcDest
+            try {
+                New-AdaptiveWallpaperFile -SourcePath $srcDest -OutputPath $adaptedDest `
+                    -TargetW $dm.Width -TargetH $dm.Height -TaskbarPx $dm.TaskbarPx
+                if (Test-Path $adaptedDest) { $finalWall = $adaptedDest }
+            }
+            catch {
+                Write-Log "Avviso adattamento sfondo (uso originale): $_"
+            }
+
+            Set-RegistryValue -Path "HKCU:\Control Panel\Desktop" -Name "Wallpaper"      -Value $finalWall -Type "String"
+            Set-RegistryValue -Path "HKCU:\Control Panel\Desktop" -Name "WallpaperStyle" -Value "10"       -Type "String"
+            Set-RegistryValue -Path "HKCU:\Control Panel\Desktop" -Name "TileWallpaper"  -Value "0"        -Type "String"
 
             if (-not ("Wallpaper.WinAPI" -as [type])) {
                 $code = '[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)] public static extern bool SystemParametersInfo(int uAction, int uParam, string lpvParam, int fuWinIni);'
                 Add-Type -MemberDefinition $code -Name WinAPI -Namespace Wallpaper
             }
-            [Wallpaper.WinAPI]::SystemParametersInfo(20, 0, $dest, 3) | Out-Null
+            [Wallpaper.WinAPI]::SystemParametersInfo(20, 0, $finalWall, 3) | Out-Null
 
-            Write-Log "Sfondo Elettronet impostato ($dest)."
-            Show-Msg "Sfondo Elettronet applicato con successo."
+            Write-Log "Sfondo Elettronet adattato impostato ($($dm.Width)x$($dm.Height) -> $finalWall)."
+            Show-Msg "Sfondo Elettronet adattato al display ($($dm.Width)x$($dm.Height)) e applicato con successo!" "Sfondo Applicato"
         }
         catch {
             Write-Log "Errore sfondo: $_"
@@ -2928,6 +3078,62 @@ $clearLogsAction = {
 (Get-Ctrl "BtnClearConsole").Add_Click($clearLogsAction)
 (Get-Ctrl "BtnClearLog").Add_Click($clearLogsAction)
 
+(Get-Ctrl "BtnSaveLog").Add_Click({
+        if ([string]::IsNullOrWhiteSpace($logConsole.Text)) {
+            Show-Msg "La console e vuota, niente da salvare." "Salva Log" "Information"
+            return
+        }
+        try {
+            $stamp = (Get-Date).ToString("yyyyMMdd_HHmmss")
+            $desktop = [Environment]::GetFolderPath("Desktop")
+            $logPath = Join-Path $desktop "RiccardoTool_Log_$stamp.txt"
+            [System.IO.File]::WriteAllText($logPath, $logConsole.Text, [System.Text.Encoding]::UTF8)
+            Write-Log "Log salvato in: $logPath"
+            Show-Msg "Log salvato sul Desktop:`n$logPath" "Log Salvato"
+        }
+        catch {
+            Show-Msg "Errore durante il salvataggio del log: $_" "Errore" "Error"
+        }
+    })
+
+# Controllo silenzioso aggiornamenti su GitHub (non bloccante, Runspace separato)
+function Start-UpdateCheckAsync {
+    try {
+        $updRs = [runspacefactory]::CreateRunspace()
+        $updRs.ApartmentState = "MTA"
+        $updRs.Open()
+        $updPs = [powershell]::Create()
+        $updPs.Runspace = $updRs
+        [void]$updPs.AddScript({
+            param($Sync, $CurrentVersion, $RepoBaseUrl)
+            try {
+                [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
+                $resp = Invoke-WebRequest -Uri "$RepoBaseUrl/RiccardoTool.ps1" -UseBasicParsing -TimeoutSec 4 -ErrorAction Stop
+                $head = $resp.Content.Substring(0, [math]::Min(600, $resp.Content.Length))
+                $remoteVer = $null
+                if ($head -match '\$appVersion\s*=\s*"(\d+\.\d+)"') {
+                    $remoteVer = $Matches[1]
+                }
+                elseif ($head -match 'RiccardoTool Modern V(\d+\.\d+)') {
+                    $remoteVer = $Matches[1]
+                }
+                if ($remoteVer -and ([version]$remoteVer -gt [version]$CurrentVersion)) {
+                    $ts = (Get-Date).ToString("HH:mm:ss")
+                    $Sync.LogQueue.Enqueue("[$ts] [UPDATE] Nuova versione disponibile su GitHub: V$remoteVer (attuale: V$CurrentVersion)! Scaricala da github.com/RC8Dev/WinTools.")
+                }
+            }
+            catch {}
+        })
+        [void]$updPs.AddParameter("Sync", $sync)
+        [void]$updPs.AddParameter("CurrentVersion", $appVersion)
+        [void]$updPs.AddParameter("RepoBaseUrl", $repoBaseUrl)
+        $script:updCheckHandle = $updPs.BeginInvoke()
+        $script:updCheckPs = $updPs
+        $script:updCheckRs = $updRs
+    }
+    catch {}
+}
+
 # Spegnimento
 (Get-Ctrl "BtnExit").Add_Click({ $window.Close() })
 (Get-Ctrl "BtnRestart").Add_Click({
@@ -2946,10 +3152,11 @@ $clearLogsAction = {
         Start-Process "https://e-z.bio/richy88"
     })
 
-# Popola barra info sistema e messaggio di benvenuto
+# Popola barra info sistema, messaggio di benvenuto e avvia check aggiornamenti silenzioso
 Update-SystemInfo
-Write-Log "RiccardoTool V3.2 pronto. Catalogo caricato: $($catalog.packages.Count) pacchetti (v$($catalog.version))."
+Write-Log "RiccardoTool V$appVersion pronto. Catalogo caricato: $($catalog.packages.Count) pacchetti (v$($catalog.version))."
 Write-Log "Motori rilevati -> Chocolatey: $(if ($hasChoco) {'OK'} else {'Installazione su richiesta'}) | Winget: $(if ($hasWinget) {'OK'} else {'Non trovato'})."
+Start-UpdateCheckAsync
 
 # Chiusura pulita
 $window.Add_Closed({
@@ -2959,6 +3166,11 @@ $window.Add_Closed({
         if ($null -ne $sync.CurrentProcess -and -not $sync.CurrentProcess.HasExited) {
             $sync.CurrentProcess.Kill()
         }
+    }
+    catch {}
+    try {
+        if ($null -ne $script:updCheckPs) { $script:updCheckPs.Dispose() }
+        if ($null -ne $script:updCheckRs) { $script:updCheckRs.Close(); $script:updCheckRs.Dispose() }
     }
     catch {}
     [System.Windows.Threading.Dispatcher]::CurrentDispatcher.InvokeShutdown()
