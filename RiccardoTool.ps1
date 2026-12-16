@@ -2610,8 +2610,8 @@ function Show-TemperatureMonitorDialog {
             $existingExe = @("C:\Program Files\HWiNFO64\HWiNFO64.exe", "C:\Program Files (x86)\HWiNFO64\HWiNFO64.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
         }
         if ($existingExe) {
-            Start-Process $existingExe -ArgumentList "-sensors_only"
-            Write-Log "HWiNFO64 Portable avviato (solo sensori): $existingExe"
+            Start-Process $existingExe
+            Write-Log "HWiNFO64 Portable avviato: $existingExe"
             return
         }
 
@@ -2670,8 +2670,8 @@ catch {
             param($s)
             if (-not $s.CancelRequested -and $null -ne $s["ResultData"]) {
                 if ($s["ResultData"]["Exe"] -and (Test-Path $s["ResultData"]["Exe"])) {
-                    Start-Process $s["ResultData"]["Exe"] -ArgumentList "-sensors_only"
-                    Write-Log "HWiNFO64 Portable avviato in modalita solo sensori (zero installazione)."
+                    Start-Process $s["ResultData"]["Exe"]
+                    Write-Log "HWiNFO64 Portable avviato (zero installazione)."
                 }
                 elseif ($s["ResultData"]["Err"]) {
                     Show-Msg "Impossibile scaricare HWiNFO64 Portable:`n$($s['ResultData']['Err'])" "Errore" "Error"
