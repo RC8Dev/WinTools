@@ -1,10 +1,12 @@
 {
-  "version": "3.0",
+  "version": "3.2",
   "presets": {
     "all": {
       "label": "Tutti (Win 10/11)",
       "exclude": [
         "kis",
+        "kav",
+        "quickheal-av",
         "geforce-game-ready-driver",
         "amd-ryzen-chipset"
       ]
@@ -93,6 +95,21 @@
       "category": "Sicurezza",
       "winget": null,
       "choco": "kis"
+    },
+    {
+      "id": "kav",
+      "name": "Kaspersky Anti-Virus",
+      "category": "Sicurezza",
+      "winget": null,
+      "choco": "kav"
+    },
+    {
+      "id": "quickheal-av",
+      "name": "Quick Heal Antivirus",
+      "category": "Sicurezza",
+      "winget": null,
+      "choco": null,
+      "directUrl": "https://download.quickheal.com/builds/2600/av/italy/QHAV.EXE"
     },
     {
       "id": "geforce-game-ready-driver",

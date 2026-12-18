@@ -44,7 +44,7 @@ Modifica [packages.json](packages.json) per aggiungere, rimuovere o riorganizzar
 Se un pacchetto non ha un ID `winget`, imposta `"winget": null` e il tool userà automaticamente Chocolatey.
 
 ## Struttura del repository
-- `RiccardoTool.ps1` — Applicazione principale WPF (V3.0).
-- `packages.json` — Catalogo pacchetti e preset.
-- `_Ricona_.ico`, `SfondoElettronet.png`, `DnsPanel.exe` — Asset e utility di supporto.
-- `W11BarraSinistra.bat`, `SfondoElettronet.bat`, `ElettronetInfo.reg` — Script legacy mantenuti per retrocompatibilità (ora integrati nativamente in `RiccardoTool.ps1`).
+- `RiccardoTool.ps1` — Applicazione principale WPF (V3.2).
+- `packages.json` — Catalogo pacchetti, preset e installer diretti (`directUrl`).
+- `_Ricona_.ico` — Icona personalizzata della finestra.
+- `README.md`, `.gitignore` — Documentazione e configurazione Git.

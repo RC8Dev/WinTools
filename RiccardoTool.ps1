@@ -40,9 +40,9 @@ $scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 # --- 3. Caricamento Catalogo Pacchetti (packages.json locale -> GitHub -> fallback) ---
 function Get-FallbackCatalog {
     return [PSCustomObject]@{
-        version  = "3.0-fallback"
+        version  = "3.2-fallback"
         presets  = [PSCustomObject]@{
-            all  = [PSCustomObject]@{ label = "Tutti (Win 10/11)"; exclude = @("kis", "geforce-game-ready-driver", "amd-ryzen-chipset") }
+            all  = [PSCustomObject]@{ label = "Tutti (Win 10/11)"; exclude = @("kis", "kav", "quickheal-av", "geforce-game-ready-driver", "amd-ryzen-chipset") }
             lite = [PSCustomObject]@{ label = "Lite (Win 10/11)"; include = @("open-shell", "googlechrome", "thunderbird", "adobereader", "7zip.install", "libreoffice-fresh", "k-litecodecpackfull", "paint.net") }
         }
         packages = @(
@@ -56,6 +56,8 @@ function Get-FallbackCatalog {
             [PSCustomObject]@{ id = "k-litecodecpackfull"; name = "K-Lite Codec Pack Full"; category = "Multimedia"; winget = "CodecGuide.K-LiteCodecPack.Full"; choco = "k-litecodecpackfull" }
             [PSCustomObject]@{ id = "paint.net"; name = "Paint.NET"; category = "Multimedia"; winget = "dotPDN.PaintDotNet"; choco = "paint.net" }
             [PSCustomObject]@{ id = "kis"; name = "Kaspersky Internet Security"; category = "Sicurezza"; winget = $null; choco = "kis" }
+            [PSCustomObject]@{ id = "kav"; name = "Kaspersky Anti-Virus"; category = "Sicurezza"; winget = $null; choco = "kav" }
+            [PSCustomObject]@{ id = "quickheal-av"; name = "Quick Heal Antivirus"; category = "Sicurezza"; winget = $null; choco = $null; directUrl = "https://download.quickheal.com/builds/2600/av/italy/QHAV.EXE" }
             [PSCustomObject]@{ id = "geforce-game-ready-driver"; name = "NVIDIA GeForce Game Ready Driver"; category = "Driver"; winget = $null; choco = "geforce-game-ready-driver" }
             [PSCustomObject]@{ id = "amd-ryzen-chipset"; name = "AMD Ryzen Chipset Driver"; category = "Driver"; winget = $null; choco = "amd-ryzen-chipset" }
         )
@@ -1040,6 +1042,37 @@ function Install-PackageWithFallback {
         [Parameter(Mandatory)]$Pkg,
         [Parameter(Mandatory)][string]$Backend
     )
+    # Supporto installer diretto (.exe/.msi scaricato da URL, es. Quick Heal Antivirus)
+    if ($Pkg.directUrl -and -not [string]::IsNullOrWhiteSpace([string]$Pkg.directUrl)) {
+        try {
+            [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
+            $url = [string]$Pkg.directUrl
+            $fileName = [System.IO.Path]::GetFileName(([System.Uri]$url).AbsolutePath)
+            if ([string]::IsNullOrWhiteSpace($fileName)) { $fileName = "$($Pkg.id)_setup.exe" }
+            $destPath = Join-Path $env:TEMP $fileName
+
+            Write-AsyncLog $Sync "Download diretto $($Pkg.name) da $url..."
+            $Sync.Status = "Download $($Pkg.name)..."
+            $headers = @{ "User-Agent" = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" }
+            Invoke-WebRequest -Uri $url -OutFile $destPath -Headers $headers -UseBasicParsing -ErrorAction Stop
+
+            if ($Sync.CancelRequested) { return $null }
+
+            Write-AsyncLog $Sync "Avvio installer $($fileName)... (completa l'installazione guidata)"
+            $Sync.Status = "Installazione $($Pkg.name) in corso..."
+            $proc = Start-Process -FilePath $destPath -PassThru
+            $Sync.CurrentProcess = $proc
+            $proc.WaitForExit()
+            $Sync.CurrentProcess = $null
+            Write-AsyncLog $Sync "Installer $($Pkg.name) terminato (exit $($proc.ExitCode))."
+            return $null
+        }
+        catch {
+            Write-AsyncLog $Sync "Errore download/avvio $($Pkg.name): $_"
+            return "$($Pkg.name) (download diretto fallito: $($_.Exception.Message))"
+        }
+    }
+
     $hasWingetId = -not [string]::IsNullOrWhiteSpace($Pkg.winget)
     $hasChocoId  = -not [string]::IsNullOrWhiteSpace($Pkg.choco)
     $wingetAvail = [bool](Get-Command winget.exe -ErrorAction SilentlyContinue)
@@ -1166,8 +1199,13 @@ foreach ($cat in $categories) {
         $chk = New-Object System.Windows.Controls.CheckBox
         $chk.Content = $pkg.name
         $chk.Tag = $pkg.id
-        $wgInfo = if ($pkg.winget) { $pkg.winget } else { "solo Choco" }
-        $chk.ToolTip = "ID: $($pkg.id)`nWinget: $wgInfo`nChoco: $($pkg.choco)"
+        if ($pkg.PSObject.Properties['directUrl'] -and $pkg.directUrl) {
+            $chk.ToolTip = "ID: $($pkg.id)`nInstaller diretto: $($pkg.directUrl)"
+        }
+        else {
+            $wgInfo = if ($pkg.winget) { $pkg.winget } else { "solo Choco" }
+            $chk.ToolTip = "ID: $($pkg.id)`nWinget: $wgInfo`nChoco: $($pkg.choco)"
+        }
 
         $row.Children.Add($badge) | Out-Null
         $row.Children.Add($chk) | Out-Null
@@ -1211,10 +1249,11 @@ function Update-PackageFilter {
 $txtSearch.Add_TextChanged({ Update-PackageFilter })
 $cmbCategory.Add_SelectionChanged({ Update-PackageFilter })
 
-# Funzione riutilizzabile: verifica pacchetti installati in background
+# Funzione riutilizzabile: verifica pacchetti installati in background (Winget + Choco + Registro Uninstall)
 function Start-InstalledCheck {
     $pkgSnapshot = @($catalog.packages | ForEach-Object {
-        [PSCustomObject]@{ id = $_.id; winget = $_.winget; choco = $_.choco; name = $_.name }
+        $dUrl = if ($_.PSObject.Properties['directUrl']) { $_.directUrl } else { $null }
+        [PSCustomObject]@{ id = $_.id; winget = $_.winget; choco = $_.choco; name = $_.name; directUrl = $dUrl }
     })
 
     $sb = [scriptblock]::Create(@'
@@ -1232,22 +1271,39 @@ if (Get-Command choco.exe -ErrorAction SilentlyContinue) {
     $combined += ($resC.Output -join "`n") + "`n"
 }
 
+# Rileva anche app installate manualmente o tramite directUrl dal Registro Uninstall di Windows
+$regApps = @()
+foreach ($uPath in @(
+    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+    "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
+    "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*"
+)) {
+    try {
+        $regApps += @(Get-ItemProperty -Path $uPath -Name "DisplayName" -ErrorAction SilentlyContinue |
+                      Where-Object { $_.DisplayName } |
+                      ForEach-Object { [string]$_.DisplayName })
+    } catch {}
+}
+$regJoined = ($regApps -join "`n")
+
 $installedIds = @()
 foreach ($p in $Packages) {
     $found = $false
     if ($p.winget -and $combined -match [regex]::Escape($p.winget)) { $found = $true }
     elseif ($p.choco -and $combined -match ("(?im)^" + [regex]::Escape($p.choco) + "\b")) { $found = $true }
+    elseif ($p.name -and $regJoined -match [regex]::Escape($p.name)) { $found = $true }
+    elseif ($p.id -eq "quickheal-av" -and $regJoined -match '(?i)Quick\s*Heal') { $found = $true }
     if ($found) { $installedIds += $p.id }
 }
 
-$Sync.ResultData = $installedIds
+$Sync["ResultData"] = $installedIds
 $Sync.Status = "Trovati $($installedIds.Count)/$($Packages.Count) pacchetti installati."
 Write-AsyncLog $Sync "Scansione completata: $($installedIds.Count) pacchetti del catalogo gia installati."
 '@)
 
     Start-AsyncTask -ScriptBlock $sb -Parameters @{ Packages = $pkgSnapshot } -InitialStatus "Verifica pacchetti installati..." -Indeterminate $true -OnComplete {
         param($s)
-        $found = @($s.ResultData)
+        $found = @($s["ResultData"])
         foreach ($kv in $packageEntries.GetEnumerator()) {
             $kv.Value.Badge.Visibility = if ($found -contains $kv.Key) { "Visible" } else { "Collapsed" }
         }
@@ -1317,7 +1373,8 @@ function Test-HasAmdRyzenCpu {
         }
 
         $setupPkgs = @($catalog.packages | Where-Object { $setupIds.Contains($_.id) } | ForEach-Object {
-            [PSCustomObject]@{ id = $_.id; name = $_.name; winget = $_.winget; choco = $_.choco }
+            $dUrl = if ($_.PSObject.Properties['directUrl']) { $_.directUrl } else { $null }
+            [PSCustomObject]@{ id = $_.id; name = $_.name; winget = $_.winget; choco = $_.choco; directUrl = $dUrl }
         })
 
         $confirmMsg = "Avviare 'Setup Nuovo PC' (1-Click)?`n`n" +
@@ -1806,7 +1863,8 @@ $txtQuickPkg.Add_KeyDown({
 # Installazione Asincrona
 (Get-Ctrl "BtnInstall").Add_Click({
         $selectedPkgs = @($packageEntries.Values | Where-Object { $_.CheckBox.IsChecked } | ForEach-Object {
-            [PSCustomObject]@{ id = $_.Pkg.id; name = $_.Pkg.name; winget = $_.Pkg.winget; choco = $_.Pkg.choco }
+            $dUrl = if ($_.Pkg.PSObject.Properties['directUrl']) { $_.Pkg.directUrl } else { $null }
+            [PSCustomObject]@{ id = $_.Pkg.id; name = $_.Pkg.name; winget = $_.Pkg.winget; choco = $_.Pkg.choco; directUrl = $dUrl }
         })
 
         if ($selectedPkgs.Count -eq 0) {
@@ -1934,12 +1992,13 @@ foreach ($pkg in $Packages) {
         $res = Invoke-StreamedProcess -Sync $Sync -FileName "winget.exe" -Arguments "uninstall --id $($pkg.winget) -e --accept-source-agreements --disable-interactivity"
         if ($res.ExitCode -ne 0) { $failed += "$($pkg.name) (winget exit $($res.ExitCode))" }
     }
-    elseif (Get-Command choco.exe -ErrorAction SilentlyContinue) {
+    elseif (-not [string]::IsNullOrWhiteSpace($pkg.choco) -and (Get-Command choco.exe -ErrorAction SilentlyContinue)) {
         $res = Invoke-StreamedProcess -Sync $Sync -FileName "choco.exe" -Arguments "uninstall $($pkg.choco) -y"
         if ($res.ExitCode -ne 0) { $failed += "$($pkg.name) (choco exit $($res.ExitCode))" }
     }
     else {
-        $failed += "$($pkg.name) (motore non disponibile)"
+        Write-AsyncLog $Sync "$($pkg.name) e un installer diretto: rimuovilo da Impostazioni -> App."
+        $failed += "$($pkg.name) (disinstallazione manuale da App)"
     }
 
     $Sync.ProgressCurrent = $i
