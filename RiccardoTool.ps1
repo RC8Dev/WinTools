@@ -40,26 +40,26 @@ $scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
 # --- 3. Caricamento Catalogo Pacchetti (packages.json locale -> GitHub -> fallback) ---
 function Get-FallbackCatalog {
     return [PSCustomObject]@{
-        version  = "3.2-fallback"
+        version  = "3.3-fallback"
         presets  = [PSCustomObject]@{
             all  = [PSCustomObject]@{ label = "Tutti (Win 10/11)"; exclude = @("kis", "kav", "quickheal-av", "geforce-game-ready-driver", "amd-ryzen-chipset") }
             lite = [PSCustomObject]@{ label = "Lite (Win 10/11)"; include = @("open-shell", "googlechrome", "thunderbird", "adobereader", "7zip.install", "libreoffice-fresh", "k-litecodecpackfull", "paint.net") }
         }
         packages = @(
-            [PSCustomObject]@{ id = "googlechrome"; name = "Google Chrome"; category = "Internet & Mail"; winget = "Google.Chrome"; choco = "googlechrome" }
-            [PSCustomObject]@{ id = "thunderbird"; name = "Mozilla Thunderbird"; category = "Internet & Mail"; winget = "Mozilla.Thunderbird"; choco = "thunderbird" }
-            [PSCustomObject]@{ id = "adobereader"; name = "Adobe Acrobat Reader"; category = "Ufficio & PDF"; winget = "Adobe.Acrobat.Reader.64-bit"; choco = "adobereader" }
-            [PSCustomObject]@{ id = "libreoffice-fresh"; name = "LibreOffice"; category = "Ufficio & PDF"; winget = "TheDocumentFoundation.LibreOffice"; choco = "libreoffice-fresh" }
-            [PSCustomObject]@{ id = "7zip.install"; name = "7-Zip"; category = "Utility"; winget = "7zip.7zip"; choco = "7zip.install" }
-            [PSCustomObject]@{ id = "cdburnerxp"; name = "CDBurnerXP"; category = "Utility"; winget = "Canneverbe.CDBurnerXP"; choco = "cdburnerxp" }
-            [PSCustomObject]@{ id = "open-shell"; name = "Open-Shell Menu"; category = "Sistema & UI"; winget = "Open-Shell.Open-Shell-Menu"; choco = "open-shell" }
-            [PSCustomObject]@{ id = "k-litecodecpackfull"; name = "K-Lite Codec Pack Full"; category = "Multimedia"; winget = "CodecGuide.K-LiteCodecPack.Full"; choco = "k-litecodecpackfull" }
-            [PSCustomObject]@{ id = "paint.net"; name = "Paint.NET"; category = "Multimedia"; winget = "dotPDN.PaintDotNet"; choco = "paint.net" }
-            [PSCustomObject]@{ id = "kis"; name = "Kaspersky Internet Security"; category = "Sicurezza"; winget = $null; choco = "kis" }
-            [PSCustomObject]@{ id = "kav"; name = "Kaspersky Anti-Virus"; category = "Sicurezza"; winget = $null; choco = "kav" }
+            [PSCustomObject]@{ id = "googlechrome"; name = "Google Chrome"; category = "Internet & Mail"; winget = "Google.Chrome"; choco = "googlechrome"; fallbackUrl = "https://dl.google.com/chrome/install/GoogleChromeStandaloneEnterprise64.msi"; fallbackArgs = "/qn /norestart" }
+            [PSCustomObject]@{ id = "thunderbird"; name = "Mozilla Thunderbird"; category = "Internet & Mail"; winget = "Mozilla.Thunderbird"; choco = "thunderbird"; fallbackUrl = "https://download.mozilla.org/?product=thunderbird-latest-SSL&os=win64&lang=it"; fallbackFile = "ThunderbirdSetup.exe"; fallbackArgs = "-ms" }
+            [PSCustomObject]@{ id = "adobereader"; name = "Adobe Acrobat Reader"; category = "Ufficio & PDF"; winget = "Adobe.Acrobat.Reader.64-bit"; choco = "adobereader"; fallbackPage = "https://get.adobe.com/it/reader/" }
+            [PSCustomObject]@{ id = "libreoffice-fresh"; name = "LibreOffice"; category = "Ufficio & PDF"; winget = "TheDocumentFoundation.LibreOffice"; choco = "libreoffice-fresh"; fallbackPage = "https://it.libreoffice.org/download/download/" }
+            [PSCustomObject]@{ id = "7zip.install"; name = "7-Zip"; category = "Utility"; winget = "7zip.7zip"; choco = "7zip.install"; fallbackGithub = "ip7z/7zip"; fallbackPattern = "*-x64.exe"; fallbackArgs = "/S" }
+            [PSCustomObject]@{ id = "cdburnerxp"; name = "CDBurnerXP"; category = "Utility"; winget = "Canneverbe.CDBurnerXP"; choco = "cdburnerxp"; fallbackUrl = "https://cdburnerxp.se/downloadsetup.exe"; fallbackArgs = "/VERYSILENT /NORESTART" }
+            [PSCustomObject]@{ id = "open-shell"; name = "Open-Shell Menu"; category = "Sistema & UI"; winget = "Open-Shell.Open-Shell-Menu"; choco = "open-shell"; fallbackGithub = "Open-Shell/Open-Shell-Menu"; fallbackPattern = "*OpenShellSetup*.exe"; fallbackArgs = "/qn" }
+            [PSCustomObject]@{ id = "k-litecodecpackfull"; name = "K-Lite Codec Pack Full"; category = "Multimedia"; winget = "CodecGuide.K-LiteCodecPack.Full"; choco = "k-litecodecpackfull"; fallbackPage = "https://codecguide.com/download_k-lite_codec_pack_full.htm" }
+            [PSCustomObject]@{ id = "paint.net"; name = "Paint.NET"; category = "Multimedia"; winget = "dotPDN.PaintDotNet"; choco = "paint.net"; fallbackGithub = "paintdotnet/release"; fallbackPattern = "*install.x64.zip"; fallbackArgs = "/auto" }
+            [PSCustomObject]@{ id = "kis"; name = "Kaspersky Internet Security"; category = "Sicurezza"; winget = $null; choco = "kis"; fallbackPage = "https://www.kaspersky.it/downloads" }
+            [PSCustomObject]@{ id = "kav"; name = "Kaspersky Anti-Virus"; category = "Sicurezza"; winget = $null; choco = "kav"; fallbackPage = "https://www.kaspersky.it/downloads" }
             [PSCustomObject]@{ id = "quickheal-av"; name = "Quick Heal Antivirus"; category = "Sicurezza"; winget = $null; choco = $null; directUrl = "https://download.quickheal.com/builds/2600/av/italy/QHAV.EXE" }
-            [PSCustomObject]@{ id = "geforce-game-ready-driver"; name = "NVIDIA GeForce Game Ready Driver"; category = "Driver"; winget = $null; choco = "geforce-game-ready-driver" }
-            [PSCustomObject]@{ id = "amd-ryzen-chipset"; name = "AMD Ryzen Chipset Driver"; category = "Driver"; winget = $null; choco = "amd-ryzen-chipset" }
+            [PSCustomObject]@{ id = "geforce-game-ready-driver"; name = "NVIDIA GeForce Game Ready Driver"; category = "Driver"; winget = $null; choco = "geforce-game-ready-driver"; fallbackPage = "https://www.nvidia.com/it-it/drivers/" }
+            [PSCustomObject]@{ id = "amd-ryzen-chipset"; name = "AMD Ryzen Chipset Driver"; category = "Driver"; winget = $null; choco = "amd-ryzen-chipset"; fallbackPage = "https://www.amd.com/en/support/download/drivers.html" }
         )
     }
 }
@@ -417,7 +417,7 @@ $catalog = Load-PackageCatalog
                     <DockPanel Margin="4,0,4,6">
                         <Button Name="BtnNewPcSetup" DockPanel.Dock="Right" Content="&#x1F680; Setup Nuovo PC (1-Click)"
                                 Background="#6A1B9A" Foreground="White" FontWeight="Bold" FontSize="12.5" Padding="12,6" Margin="8,0,0,0"
-                                ToolTip="Esegue in sequenza: Preset Lite (+ Driver NVIDIA / AMD Ryzen automatici se rilevati) + OEM Info + Privacy &amp; No Ads + Taskbar Sx + Icona Questo PC + Menu Classico W11 + Estensioni/File Nascosti + Max Prestazioni + Disattiva BitLocker (se attivo)"/>
+                                ToolTip="Esegue in sequenza: Preset Lite (+ Driver NVIDIA / AMD Ryzen automatici se rilevati) + OEM Info + Privacy &amp; No Ads + Sfondo Immagine (no Spotlight) + Taskbar Sx &amp; No Widget + Icona Questo PC/Cestino + Menu Classico W11 + Estensioni/File Nascosti + Max Prestazioni + Disattiva BitLocker (se attivo)"/>
                         <TextBlock Text="&#x1F6E0; Windows Tools V3.2 - Powered by Richy88_" FontSize="20" FontWeight="Bold" Foreground="#FFFF00" VerticalAlignment="Center"/>
                     </DockPanel>
 
@@ -1036,53 +1036,134 @@ function Ensure-ChocoAsync ($Sync) {
     return $false
 }
 
+function Invoke-VendorFallbackInstall {
+    param(
+        [Parameter(Mandatory)]$Sync,
+        [Parameter(Mandatory)]$Pkg,
+        [string]$PriorError = ""
+    )
+    [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
+    $headers = @{ "User-Agent" = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" }
+    $dlDir   = Join-Path $env:TEMP "RiccardoTool_Downloads"
+    if (-not (Test-Path $dlDir)) { New-Item -Path $dlDir -ItemType Directory -Force | Out-Null }
+
+    $dlUrl       = $null
+    $fileName    = $null
+    $installArgs = if ($Pkg.fallbackArgs) { [string]$Pkg.fallbackArgs } else { "" }
+
+    if ($Pkg.directUrl -and -not [string]::IsNullOrWhiteSpace([string]$Pkg.directUrl)) {
+        $dlUrl = [string]$Pkg.directUrl
+    }
+    elseif ($Pkg.fallbackUrl -and -not [string]::IsNullOrWhiteSpace([string]$Pkg.fallbackUrl)) {
+        $dlUrl = [string]$Pkg.fallbackUrl
+        if ($Pkg.fallbackFile) { $fileName = [string]$Pkg.fallbackFile }
+    }
+    elseif ($Pkg.fallbackGithub -and -not [string]::IsNullOrWhiteSpace([string]$Pkg.fallbackGithub)) {
+        try {
+            Write-AsyncLog $Sync "[PRODUTTORE] Ricerca ultima release GitHub ($($Pkg.fallbackGithub))..."
+            $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($Pkg.fallbackGithub)/releases/latest" -Headers $headers -TimeoutSec 15 -ErrorAction Stop
+            $pat = if ($Pkg.fallbackPattern) { [string]$Pkg.fallbackPattern } else { "*.exe" }
+            $asset = $rel.assets | Where-Object { $_.name -like $pat } | Select-Object -First 1
+            if ($asset) {
+                $dlUrl    = [string]$asset.browser_download_url
+                $fileName = [string]$asset.name
+            }
+        }
+        catch {
+            Write-AsyncLog $Sync "[PRODUTTORE] Errore API GitHub per $($Pkg.name): $_"
+        }
+    }
+
+    if ($dlUrl) {
+        try {
+            if ([string]::IsNullOrWhiteSpace($fileName)) {
+                $fileName = [System.IO.Path]::GetFileName(([System.Uri]$dlUrl).AbsolutePath)
+            }
+            if ([string]::IsNullOrWhiteSpace($fileName) -or $fileName -notmatch '\.(exe|msi|zip)$') {
+                $fileName = "$($Pkg.id)_setup.exe"
+            }
+            $destPath = Join-Path $dlDir $fileName
+
+            Write-AsyncLog $Sync "[PRODUTTORE] Download $($Pkg.name) in %TEMP% da: $dlUrl"
+            $Sync.Status = "Download produttore: $($Pkg.name)..."
+            Invoke-WebRequest -Uri $dlUrl -OutFile $destPath -Headers $headers -UseBasicParsing -ErrorAction Stop
+
+            if ($Sync.CancelRequested) { return $null }
+
+            $installerPath = $destPath
+            if ($destPath -like "*.zip") {
+                $extDir = Join-Path $dlDir "$($Pkg.id)_ext"
+                if (Test-Path $extDir) { Remove-Item -Path $extDir -Recurse -Force -ErrorAction SilentlyContinue }
+                Write-AsyncLog $Sync "[PRODUTTORE] Estrazione archivio $fileName..."
+                Expand-Archive -Path $destPath -DestinationPath $extDir -Force
+                $foundExe = Get-ChildItem -Path $extDir -Include "*.exe", "*.msi" -Recurse | Select-Object -First 1
+                if (-not $foundExe) { throw "Nessun installer (.exe/.msi) trovato nello ZIP estratto." }
+                $installerPath = $foundExe.FullName
+            }
+
+            Write-AsyncLog $Sync "[PRODUTTORE] Avvio installazione: $([System.IO.Path]::GetFileName($installerPath)) $installArgs"
+            $Sync.Status = "Installazione produttore: $($Pkg.name)..."
+
+            if ($installerPath -like "*.msi") {
+                $msiArgs = if (-not [string]::IsNullOrWhiteSpace($installArgs)) { "/i `"$installerPath`" $installArgs" } else { "/i `"$installerPath`" /qn /norestart" }
+                $proc = Start-Process -FilePath "msiexec.exe" -ArgumentList $msiArgs -PassThru
+            }
+            elseif (-not [string]::IsNullOrWhiteSpace($installArgs)) {
+                $proc = Start-Process -FilePath $installerPath -ArgumentList $installArgs -PassThru
+            }
+            else {
+                $proc = Start-Process -FilePath $installerPath -PassThru
+            }
+
+            $Sync.CurrentProcess = $proc
+            $proc.WaitForExit()
+            $Sync.CurrentProcess = $null
+
+            if ($proc.ExitCode -in @(0, 3010)) {
+                Write-AsyncLog $Sync "[PRODUTTORE] '$($Pkg.name)' installato con successo dal sito ufficiale (exit $($proc.ExitCode))!"
+                return $null
+            }
+            return "$($Pkg.name) (installer produttore exit $($proc.ExitCode))"
+        }
+        catch {
+            Write-AsyncLog $Sync "[PRODUTTORE] Errore download/installazione $($Pkg.name): $_"
+            if ($PriorError) { return "$PriorError + produttore fallito" }
+            return "$($Pkg.name) (download produttore fallito: $($_.Exception.Message))"
+        }
+    }
+
+    if ($Pkg.fallbackPage -and -not [string]::IsNullOrWhiteSpace([string]$Pkg.fallbackPage)) {
+        Write-AsyncLog $Sync "[PRODUTTORE] Choco/Winget falliti: apertura pagina ufficiale per '$($Pkg.name)' -> $($Pkg.fallbackPage)"
+        try { Start-Process ([string]$Pkg.fallbackPage) } catch {}
+        return "$($Pkg.name) (aperta pagina ufficiale per download manuale)"
+    }
+
+    return $PriorError
+}
+
 function Install-PackageWithFallback {
     param(
         [Parameter(Mandatory)]$Sync,
         [Parameter(Mandatory)]$Pkg,
         [Parameter(Mandatory)][string]$Backend
     )
-    # Supporto installer diretto (.exe/.msi scaricato da URL, es. Quick Heal Antivirus)
+    # 0. Installer diretto esclusivo (es. Quick Heal Antivirus)
     if ($Pkg.directUrl -and -not [string]::IsNullOrWhiteSpace([string]$Pkg.directUrl)) {
-        try {
-            [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072
-            $url = [string]$Pkg.directUrl
-            $fileName = [System.IO.Path]::GetFileName(([System.Uri]$url).AbsolutePath)
-            if ([string]::IsNullOrWhiteSpace($fileName)) { $fileName = "$($Pkg.id)_setup.exe" }
-            $destPath = Join-Path $env:TEMP $fileName
-
-            Write-AsyncLog $Sync "Download diretto $($Pkg.name) da $url..."
-            $Sync.Status = "Download $($Pkg.name)..."
-            $headers = @{ "User-Agent" = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" }
-            Invoke-WebRequest -Uri $url -OutFile $destPath -Headers $headers -UseBasicParsing -ErrorAction Stop
-
-            if ($Sync.CancelRequested) { return $null }
-
-            Write-AsyncLog $Sync "Avvio installer $($fileName)... (completa l'installazione guidata)"
-            $Sync.Status = "Installazione $($Pkg.name) in corso..."
-            $proc = Start-Process -FilePath $destPath -PassThru
-            $Sync.CurrentProcess = $proc
-            $proc.WaitForExit()
-            $Sync.CurrentProcess = $null
-            Write-AsyncLog $Sync "Installer $($Pkg.name) terminato (exit $($proc.ExitCode))."
-            return $null
-        }
-        catch {
-            Write-AsyncLog $Sync "Errore download/avvio $($Pkg.name): $_"
-            return "$($Pkg.name) (download diretto fallito: $($_.Exception.Message))"
-        }
+        return (Invoke-VendorFallbackInstall -Sync $Sync -Pkg $Pkg)
     }
 
-    $hasWingetId = -not [string]::IsNullOrWhiteSpace($Pkg.winget)
-    $hasChocoId  = -not [string]::IsNullOrWhiteSpace($Pkg.choco)
-    $wingetAvail = [bool](Get-Command winget.exe -ErrorAction SilentlyContinue)
+    $hasWingetId   = -not [string]::IsNullOrWhiteSpace($Pkg.winget)
+    $hasChocoId    = -not [string]::IsNullOrWhiteSpace($Pkg.choco)
+    $wingetAvail   = [bool](Get-Command winget.exe -ErrorAction SilentlyContinue)
     $wingetOkCodes = @(0, -1978335189)
+    $errSummary    = $null
 
     if ($Backend -eq "winget") {
         if ($hasWingetId -and $wingetAvail) {
             $resW = Invoke-StreamedProcess -Sync $Sync -FileName "winget.exe" -Arguments "install --id $($Pkg.winget) -e --accept-package-agreements --accept-source-agreements --disable-interactivity"
             if ($resW.ExitCode -in $wingetOkCodes) { return $null }
             if ($Sync.CancelRequested) { return $null }
+            $errSummary = "$($Pkg.name) (winget exit $($resW.ExitCode))"
 
             if ($hasChocoId) {
                 Write-AsyncLog $Sync "[FALLBACK] Winget fallito su '$($Pkg.name)' (exit $($resW.ExitCode)). Tentativo con Chocolatey ($($Pkg.choco))..."
@@ -1092,10 +1173,9 @@ function Install-PackageWithFallback {
                         Write-AsyncLog $Sync "[FALLBACK] '$($Pkg.name)' installato con successo tramite Chocolatey!"
                         return $null
                     }
-                    return "$($Pkg.name) (winget exit $($resW.ExitCode), choco exit $($resC.ExitCode))"
+                    $errSummary = "$($Pkg.name) (winget exit $($resW.ExitCode), choco exit $($resC.ExitCode))"
                 }
             }
-            return "$($Pkg.name) (winget exit $($resW.ExitCode))"
         }
         else {
             if (-not $hasWingetId) {
@@ -1104,13 +1184,15 @@ function Install-PackageWithFallback {
             if ($hasChocoId -and (Ensure-ChocoAsync $Sync)) {
                 $resC = Invoke-StreamedProcess -Sync $Sync -FileName "choco.exe" -Arguments "install $($Pkg.choco) -y"
                 if ($resC.ExitCode -eq 0) { return $null }
-                return "$($Pkg.name) (choco exit $($resC.ExitCode))"
+                $errSummary = "$($Pkg.name) (choco exit $($resC.ExitCode))"
             }
-            return "$($Pkg.name) (motore non disponibile)"
+            else {
+                $errSummary = "$($Pkg.name) (motore non disponibile)"
+            }
         }
     }
     else {
-        # Motore principale: Chocolatey, con fallback automatico su Winget in caso di errore
+        # Motore principale: Chocolatey -> Fallback 1: Winget -> Fallback 2: Sito Produttore in %TEMP%
         $chocoExit = $null
         if ($hasChocoId -and (Ensure-ChocoAsync $Sync)) {
             $resC = Invoke-StreamedProcess -Sync $Sync -FileName "choco.exe" -Arguments "install $($Pkg.choco) -y"
@@ -1119,20 +1201,197 @@ function Install-PackageWithFallback {
             $chocoExit = $resC.ExitCode
         }
 
+        $reason = if ($null -ne $chocoExit) { "exit $chocoExit" } else { "non disponibile" }
+        $errSummary = "$($Pkg.name) (choco $reason)"
+
         if ($hasWingetId -and $wingetAvail) {
-            $reason = if ($null -ne $chocoExit) { "exit $chocoExit" } else { "non disponibile" }
             Write-AsyncLog $Sync "[FALLBACK] Chocolatey fallito su '$($Pkg.name)' ($reason). Tentativo automatico con Winget ($($Pkg.winget))..."
             $resW = Invoke-StreamedProcess -Sync $Sync -FileName "winget.exe" -Arguments "install --id $($Pkg.winget) -e --accept-package-agreements --accept-source-agreements --disable-interactivity"
             if ($resW.ExitCode -in $wingetOkCodes) {
                 Write-AsyncLog $Sync "[FALLBACK] '$($Pkg.name)' installato con successo tramite Winget!"
                 return $null
             }
-            return "$($Pkg.name) (choco $reason, winget exit $($resW.ExitCode))"
+            $errSummary = "$($Pkg.name) (choco $reason, winget exit $($resW.ExitCode))"
+        }
+    }
+
+    if ($Sync.CancelRequested) { return $null }
+
+    # Tier 3: Fallback diretto dal sito del produttore in %TEMP%
+    Write-AsyncLog $Sync "[FALLBACK] Choco e Winget falliti su '$($Pkg.name)'. Tentativo download dal sito del produttore..."
+    return (Invoke-VendorFallbackInstall -Sync $Sync -Pkg $Pkg -PriorError $errSummary)
+}
+
+function Set-DesktopIconsPosition {
+    # Disabilita Disponi icone automaticamente (FFlags bit 0x1) se attivo, cosi le posizioni restano salvate
+    try {
+        $bagPath = "HKCU:\Software\Microsoft\Windows\Shell\Bags\1\Desktop"
+        if (Test-Path $bagPath) {
+            $cur = (Get-ItemProperty -Path $bagPath -Name "FFlags" -ErrorAction SilentlyContinue).FFlags
+            if ($null -ne $cur -and (($cur -band 1) -ne 0)) {
+                Set-ItemProperty -Path $bagPath -Name "FFlags" -Value ($cur -band (-bnot 1)) -Force
+            }
+        }
+    } catch {}
+
+    if (-not ("DesktopIconLayout.IconMover" -as [type])) {
+        $iconCode = @"
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace DesktopIconLayout {
+    [StructLayout(LayoutKind.Sequential)]
+    public struct LVITEMW {
+        public uint mask;
+        public int iItem;
+        public int iSubItem;
+        public uint state;
+        public uint stateMask;
+        public IntPtr pszText;
+        public int cchTextMax;
+        public int iImage;
+        public IntPtr lParam;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT { public int X; public int Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+
+    public static class IconMover {
+        const uint PROCESS_VM_OPERATION = 0x0008;
+        const uint PROCESS_VM_READ = 0x0010;
+        const uint PROCESS_VM_WRITE = 0x0020;
+        const uint MEM_COMMIT = 0x1000;
+        const uint MEM_RESERVE = 0x2000;
+        const uint MEM_RELEASE = 0x8000;
+        const uint PAGE_READWRITE = 0x04;
+        const int LVM_GETITEMCOUNT = 0x1004;
+        const int LVM_SETITEMPOSITION32 = 0x1031;
+        const int LVM_GETITEMTEXTW = 0x1073;
+        const uint SPI_GETWORKAREA = 0x0030;
+
+        delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr childAfter, string cls, string title);
+        [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+        [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint uiAction, uint uiParam, out RECT pvParam, uint fWinIni);
+        [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+        [DllImport("kernel32.dll")] static extern IntPtr VirtualAllocEx(IntPtr hProc, IntPtr addr, uint size, uint allocType, uint protect);
+        [DllImport("kernel32.dll")] static extern bool VirtualFreeEx(IntPtr hProc, IntPtr addr, uint size, uint freeType);
+        [DllImport("kernel32.dll")] static extern bool WriteProcessMemory(IntPtr hProc, IntPtr baseAddr, byte[] buf, uint size, out IntPtr written);
+        [DllImport("kernel32.dll")] static extern bool ReadProcessMemory(IntPtr hProc, IntPtr baseAddr, byte[] buf, uint size, out IntPtr read);
+
+        private static IntPtr GetDesktopListView() {
+            IntPtr progman = FindWindow("Progman", null);
+            IntPtr defView = FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
+            if (defView == IntPtr.Zero) {
+                EnumWindows((hWnd, lParam) => {
+                    IntPtr p = FindWindowEx(hWnd, IntPtr.Zero, "SHELLDLL_DefView", null);
+                    if (p != IntPtr.Zero) { defView = p; return false; }
+                    return true;
+                }, IntPtr.Zero);
+            }
+            if (defView == IntPtr.Zero) return IntPtr.Zero;
+            return FindWindowEx(defView, IntPtr.Zero, "SysListView32", "FolderView");
         }
 
-        if ($null -ne $chocoExit) { return "$($Pkg.name) (choco exit $chocoExit)" }
-        return "$($Pkg.name) (Chocolatey non disponibile)"
+        public static string PositionIcons() {
+            IntPtr lv = GetDesktopListView();
+            if (lv == IntPtr.Zero) return "Desktop ListView non trovato";
+
+            uint pid;
+            GetWindowThreadProcessId(lv, out pid);
+            IntPtr hProc = OpenProcess(PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE, false, pid);
+            if (hProc == IntPtr.Zero) return "Impossibile aprire Explorer";
+
+            RECT wa;
+            SystemParametersInfo(SPI_GETWORKAREA, 0, out wa, 0);
+            int topRightX = Math.Max(wa.Left + 20, wa.Right - 95);
+            int topRightY = wa.Top + 15;
+            int botLeftX  = wa.Left + 15;
+            int botLeftY  = Math.Max(wa.Top + 20, wa.Bottom - 105);
+
+            int count = (int)SendMessage(lv, LVM_GETITEMCOUNT, IntPtr.Zero, IntPtr.Zero);
+            int lvSize = Marshal.SizeOf(typeof(LVITEMW));
+            int textBytes = 520;
+            int ptSize = Marshal.SizeOf(typeof(POINT));
+
+            IntPtr mem = VirtualAllocEx(hProc, IntPtr.Zero, (uint)(lvSize + textBytes + ptSize), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+            if (mem == IntPtr.Zero) { CloseHandle(hProc); return "Allocazione memoria fallita"; }
+
+            bool movedPc = false;
+            bool movedBin = false;
+            try {
+                IntPtr textPtr = IntPtr.Add(mem, lvSize);
+                IntPtr ptPtr   = IntPtr.Add(mem, lvSize + textBytes);
+                IntPtr rw;
+
+                for (int i = 0; i < count; i++) {
+                    LVITEMW lvi = new LVITEMW();
+                    lvi.mask = 0x0001;
+                    lvi.iItem = i;
+                    lvi.iSubItem = 0;
+                    lvi.pszText = textPtr;
+                    lvi.cchTextMax = 260;
+
+                    byte[] lviBuf = new byte[lvSize];
+                    IntPtr tmp = Marshal.AllocHGlobal(lvSize);
+                    Marshal.StructureToPtr(lvi, tmp, false);
+                    Marshal.Copy(tmp, lviBuf, 0, lvSize);
+                    Marshal.FreeHGlobal(tmp);
+
+                    WriteProcessMemory(hProc, mem, lviBuf, (uint)lvSize, out rw);
+                    SendMessage(lv, LVM_GETITEMTEXTW, (IntPtr)i, mem);
+
+                    byte[] strBuf = new byte[textBytes];
+                    ReadProcessMemory(hProc, textPtr, strBuf, (uint)textBytes, out rw);
+                    string name = Encoding.Unicode.GetString(strBuf).Split('\0')[0].Trim();
+                    string low = name.ToLowerInvariant();
+
+                    if (low == "questo pc" || low == "this pc" || low == "computer") {
+                        SetItemPos(lv, hProc, ptPtr, i, topRightX, topRightY);
+                        movedPc = true;
+                    }
+                    else if (low == "cestino" || low == "recycle bin") {
+                        SetItemPos(lv, hProc, ptPtr, i, botLeftX, botLeftY);
+                        movedBin = true;
+                    }
+                }
+            }
+            finally {
+                VirtualFreeEx(hProc, mem, 0, MEM_RELEASE);
+                CloseHandle(hProc);
+            }
+            return string.Format("QuestoPC={0}, Cestino={1} (icone={2})", movedPc, movedBin, count);
+        }
+
+        private static void SetItemPos(IntPtr lv, IntPtr hProc, IntPtr ptPtr, int index, int x, int y) {
+            POINT pt = new POINT { X = x, Y = y };
+            int ptSize = Marshal.SizeOf(typeof(POINT));
+            byte[] buf = new byte[ptSize];
+            IntPtr tmp = Marshal.AllocHGlobal(ptSize);
+            Marshal.StructureToPtr(pt, tmp, false);
+            Marshal.Copy(tmp, buf, 0, ptSize);
+            Marshal.FreeHGlobal(tmp);
+            IntPtr rw;
+            WriteProcessMemory(hProc, ptPtr, buf, (uint)ptSize, out rw);
+            SendMessage(lv, LVM_SETITEMPOSITION32, (IntPtr)index, ptPtr);
+        }
     }
+}
+"@
+        Add-Type -TypeDefinition $iconCode -Language CSharp
+    }
+
+    Start-Sleep -Milliseconds 1800
+    return [DesktopIconLayout.IconMover]::PositionIcons()
 }
 '@
 
@@ -1310,6 +1569,23 @@ Write-AsyncLog $Sync "Scansione completata: $($installedIds.Count) pacchetti del
     }
 }
 
+function New-PkgSnapshot ($p) {
+    $getProp = { param($obj, $n) if ($obj.PSObject.Properties[$n]) { $obj.$n } else { $null } }
+    return [PSCustomObject]@{
+        id              = $p.id
+        name            = $p.name
+        winget          = (& $getProp $p 'winget')
+        choco           = (& $getProp $p 'choco')
+        directUrl       = (& $getProp $p 'directUrl')
+        fallbackUrl     = (& $getProp $p 'fallbackUrl')
+        fallbackFile    = (& $getProp $p 'fallbackFile')
+        fallbackArgs    = (& $getProp $p 'fallbackArgs')
+        fallbackGithub  = (& $getProp $p 'fallbackGithub')
+        fallbackPattern = (& $getProp $p 'fallbackPattern')
+        fallbackPage    = (& $getProp $p 'fallbackPage')
+    }
+}
+
 # --- 8. Event Handler ---
 
 function Test-HasNvidiaGpu {
@@ -1373,8 +1649,7 @@ function Test-HasAmdRyzenCpu {
         }
 
         $setupPkgs = @($catalog.packages | Where-Object { $setupIds.Contains($_.id) } | ForEach-Object {
-            $dUrl = if ($_.PSObject.Properties['directUrl']) { $_.directUrl } else { $null }
-            [PSCustomObject]@{ id = $_.id; name = $_.name; winget = $_.winget; choco = $_.choco; directUrl = $dUrl }
+            New-PkgSnapshot $_
         })
 
         $confirmMsg = "Avviare 'Setup Nuovo PC' (1-Click)?`n`n" +
@@ -1382,12 +1657,13 @@ function Test-HasAmdRyzenCpu {
                       "1. Installazione $($setupPkgs.Count) pacchetti preset Lite (motore: $backend)$hwLines`n" +
                       "2. Applicazione Info OEM Elettronet`n" +
                       "3. Privacy & No Ads (stop pubblicita Start, Bing e telemetria)`n" +
-                      "4. Barra Windows 11 a sinistra`n" +
-                      "5. Icona 'Questo PC' sul desktop`n" +
+                      "4. Barra Windows 11 a sinistra + disattiva Widget nella barra`n" +
+                      "5. Icona 'Questo PC' (in alto a destra) e 'Cestino' (in basso a sinistra)`n" +
                       "6. Menu contestuale classico Windows 11`n" +
                       "7. Mostra estensioni file e file nascosti`n" +
-                      "8. Piano energetico Prestazioni Elevate`n" +
-                      "9. Disattivazione BitLocker (se attivo sui dischi)`n`n" +
+                      "8. Sfondo desktop su 'Immagine' (disattiva Contenuti in evidenza / Spotlight)`n" +
+                      "9. Piano energetico Prestazioni Elevate`n" +
+                      "10. Disattivazione BitLocker (se attivo sui dischi)`n`n" +
                       "Continuare?"
 
         if ((Show-Msg $confirmMsg "Setup Nuovo PC (1-Click)" "Question" "YesNo") -ne [System.Windows.MessageBoxResult]::Yes) {
@@ -1499,6 +1775,7 @@ Write-AsyncLog $Sync "[$step/$totalSteps] Configurazione Taskbar Sx, Questo PC, 
 try {
     $advPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
     Set-RegAsync $advPath "TaskbarAl" 0 "DWord"
+    Set-RegAsync $advPath "TaskbarDa" 0 "DWord"
     Set-RegAsync $advPath "HideFileExt" 0 "DWord"
     Set-RegAsync $advPath "Hidden" 1 "DWord"
     Set-RegAsync "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel" "{20D04FE0-3AEA-1069-A2D8-08002B30309D}" 0 "DWord"
@@ -1507,10 +1784,35 @@ try {
         $ctxKey.SetValue("", "", [Microsoft.Win32.RegistryValueKind]::String)
         $ctxKey.Close()
     }
+    # Sfondo desktop: passa da Contenuti in evidenza (Spotlight) a Immagine standard Windows
+    Set-RegAsync "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Wallpapers" "BackgroundType" 0 "DWord"
+    Set-RegAsync "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel" "{2cc5ca98-6485-489a-920e-b3e88a6ccce3}" 1 "DWord"
+    $defaultWall = "C:\Windows\Web\Wallpaper\Windows\img0.jpg"
+    if (Test-Path $defaultWall) {
+        Set-RegAsync "HKCU:\Control Panel\Desktop" "Wallpaper" $defaultWall "String"
+        Set-RegAsync "HKCU:\Control Panel\Desktop" "WallpaperStyle" "10" "String"
+        Set-RegAsync "HKCU:\Control Panel\Desktop" "TileWallpaper" "0" "String"
+        if (-not ("Wallpaper.WinAPI" -as [type])) {
+            $wCode = '[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)] public static extern bool SystemParametersInfo(int uAction, int uParam, string lpvParam, int fuWinIni);'
+            Add-Type -MemberDefinition $wCode -Name WinAPI -Namespace Wallpaper
+        }
+        [Wallpaper.WinAPI]::SystemParametersInfo(20, 0, $defaultWall, 3) | Out-Null
+    }
+    # Disabilita Disponi icone automaticamente prima del riavvio Explorer cosi le posizioni restano fisse
+    try {
+        $bagPath = "HKCU:\Software\Microsoft\Windows\Shell\Bags\1\Desktop"
+        if (Test-Path $bagPath) {
+            $ff = (Get-ItemProperty -Path $bagPath -Name "FFlags" -ErrorAction SilentlyContinue).FFlags
+            if ($null -ne $ff -and (($ff -band 1) -ne 0)) {
+                Set-RegAsync $bagPath "FFlags" ($ff -band (-bnot 1)) "DWord"
+            }
+        }
+    } catch {}
     Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 700
     if (-not (Get-Process -Name explorer -ErrorAction SilentlyContinue)) { Start-Process "explorer.exe" }
-    Write-AsyncLog $Sync "Personalizzazione Esplora File applicata (Explorer riavviato)."
+    $iconRes = Set-DesktopIconsPosition
+    Write-AsyncLog $Sync "Personalizzazione Esplora File, sfondo su Immagine e posizionamento icone applicati ($iconRes)."
 }
 catch {
     $failed += "Personalizzazione Explorer ($_)"
@@ -1863,8 +2165,7 @@ $txtQuickPkg.Add_KeyDown({
 # Installazione Asincrona
 (Get-Ctrl "BtnInstall").Add_Click({
         $selectedPkgs = @($packageEntries.Values | Where-Object { $_.CheckBox.IsChecked } | ForEach-Object {
-            $dUrl = if ($_.Pkg.PSObject.Properties['directUrl']) { $_.Pkg.directUrl } else { $null }
-            [PSCustomObject]@{ id = $_.Pkg.id; name = $_.Pkg.name; winget = $_.Pkg.winget; choco = $_.Pkg.choco; directUrl = $dUrl }
+            New-PkgSnapshot $_.Pkg
         })
 
         if ($selectedPkgs.Count -eq 0) {
@@ -2037,15 +2338,28 @@ $btnCancel.Add_Click({
         }
     })
 
-# Utility: Icona Questo PC
+# Rende disponibile Set-DesktopIconsPosition anche nel thread principale
+Invoke-Expression $runspaceHelpers
+
+# Utility: Icona Questo PC (mostra e posiziona Questo PC in alto a destra + Cestino in basso a sinistra)
 (Get-Ctrl "BtnMyPcIcon").Add_Click({
         try {
             Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel" `
                               -Name "{20D04FE0-3AEA-1069-A2D8-08002B30309D}" -Value 0 -Type "DWord"
+            try {
+                $bagPath = "HKCU:\Software\Microsoft\Windows\Shell\Bags\1\Desktop"
+                if (Test-Path $bagPath) {
+                    $ff = (Get-ItemProperty -Path $bagPath -Name "FFlags" -ErrorAction SilentlyContinue).FFlags
+                    if ($null -ne $ff -and (($ff -band 1) -ne 0)) {
+                        Set-RegistryValue -Path $bagPath -Name "FFlags" -Value ($ff -band (-bnot 1)) -Type "DWord"
+                    }
+                }
+            } catch {}
             Restart-Explorer
+            $posRes = Set-DesktopIconsPosition
             Update-TweakButtonStates
-            Write-Log "Icona 'Questo PC' attivata e Explorer riavviato."
-            Show-Msg "Icona 'Questo PC' attivata sul desktop."
+            Write-Log "Icona 'Questo PC' attivata e icone posizionate ($posRes)."
+            Show-Msg "Icona 'Questo PC' attivata in alto a destra e 'Cestino' spostato in basso a sinistra!"
         }
         catch {
             Write-Log "Errore Icona Questo PC: $_"
