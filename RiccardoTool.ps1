@@ -1798,6 +1798,7 @@ try {
     $advPath = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"
     Set-RegAsync $advPath "TaskbarAl" 0 "DWord"
     Set-RegAsync $advPath "TaskbarDa" 0 "DWord"
+    Set-RegAsync "HKLM:\SOFTWARE\Policies\Microsoft\Dsh" "AllowNewsAndInterests" 0 "DWord"
     Set-RegAsync $advPath "HideFileExt" 0 "DWord"
     Set-RegAsync $advPath "Hidden" 1 "DWord"
     Set-RegAsync "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel" "{20D04FE0-3AEA-1069-A2D8-08002B30309D}" 0 "DWord"
