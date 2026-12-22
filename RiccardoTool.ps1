@@ -64,11 +64,30 @@ function Get-FallbackCatalog {
     }
 }
 
+function Merge-FallbackMetadata ($LoadedCatalog) {
+    $fbMap = @{}
+    foreach ($fp in (Get-FallbackCatalog).packages) { $fbMap[$fp.id] = $fp }
+    $fbFields = @('directUrl', 'fallbackUrl', 'fallbackFile', 'fallbackArgs', 'fallbackGithub', 'fallbackPattern', 'fallbackPage')
+    foreach ($p in $LoadedCatalog.packages) {
+        if ($fbMap.ContainsKey($p.id)) {
+            $ref = $fbMap[$p.id]
+            foreach ($f in $fbFields) {
+                $hasVal = ($p.PSObject.Properties[$f] -and -not [string]::IsNullOrWhiteSpace([string]$p.$f))
+                $refHas = ($ref.PSObject.Properties[$f] -and -not [string]::IsNullOrWhiteSpace([string]$ref.$f))
+                if (-not $hasVal -and $refHas) {
+                    $p | Add-Member -NotePropertyName $f -NotePropertyValue $ref.$f -Force
+                }
+            }
+        }
+    }
+    return $LoadedCatalog
+}
+
 function Load-PackageCatalog {
     $localJson = Join-Path $scriptDir "packages.json"
     if (Test-Path $localJson) {
         try {
-            return (Get-Content -Path $localJson -Raw -Encoding UTF8 | ConvertFrom-Json)
+            return (Merge-FallbackMetadata (Get-Content -Path $localJson -Raw -Encoding UTF8 | ConvertFrom-Json))
         }
         catch {
             Write-Warning "Errore lettura packages.json locale: $_"
@@ -77,7 +96,7 @@ function Load-PackageCatalog {
 
     try {
         $resp = Invoke-WebRequest -Uri "$repoBaseUrl/packages.json?r=$(Get-Random)" -UseBasicParsing -TimeoutSec 6 -ErrorAction Stop
-        return ($resp.Content | ConvertFrom-Json)
+        return (Merge-FallbackMetadata ($resp.Content | ConvertFrom-Json))
     }
     catch {
         Write-Warning "Uso catalogo pacchetti interno (packages.json non raggiungibile)."
@@ -1134,10 +1153,13 @@ function Invoke-VendorFallbackInstall {
 
     if ($Pkg.fallbackPage -and -not [string]::IsNullOrWhiteSpace([string]$Pkg.fallbackPage)) {
         Write-AsyncLog $Sync "[PRODUTTORE] Choco/Winget falliti: apertura pagina ufficiale per '$($Pkg.name)' -> $($Pkg.fallbackPage)"
-        try { Start-Process ([string]$Pkg.fallbackPage) } catch {}
+        try {
+            Start-Process "cmd.exe" -ArgumentList "/c start `"`" `"$($Pkg.fallbackPage)`"" -WindowStyle Hidden
+        } catch {}
         return "$($Pkg.name) (aperta pagina ufficiale per download manuale)"
     }
 
+    Write-AsyncLog $Sync "[PRODUTTORE] Nessun URL diretto/pagina produttore configurato per '$($Pkg.name)'."
     return $PriorError
 }
 
@@ -1313,10 +1335,10 @@ namespace DesktopIconLayout {
 
             RECT wa;
             SystemParametersInfo(SPI_GETWORKAREA, 0, out wa, 0);
-            int topRightX = Math.Max(wa.Left + 20, wa.Right - 95);
-            int topRightY = wa.Top + 15;
-            int botLeftX  = wa.Left + 15;
-            int botLeftY  = Math.Max(wa.Top + 20, wa.Bottom - 105);
+            int topLeftX  = wa.Left + 15;
+            int topLeftY  = wa.Top + 15;
+            int botRightX = Math.Max(wa.Left + 20, wa.Right - 95);
+            int botRightY = Math.Max(wa.Top + 20, wa.Bottom - 105);
 
             int count = (int)SendMessage(lv, LVM_GETITEMCOUNT, IntPtr.Zero, IntPtr.Zero);
             int lvSize = Marshal.SizeOf(typeof(LVITEMW));
@@ -1356,11 +1378,11 @@ namespace DesktopIconLayout {
                     string low = name.ToLowerInvariant();
 
                     if (low == "questo pc" || low == "this pc" || low == "computer") {
-                        SetItemPos(lv, hProc, ptPtr, i, topRightX, topRightY);
+                        SetItemPos(lv, hProc, ptPtr, i, topLeftX, topLeftY);
                         movedPc = true;
                     }
                     else if (low == "cestino" || low == "recycle bin") {
-                        SetItemPos(lv, hProc, ptPtr, i, botLeftX, botLeftY);
+                        SetItemPos(lv, hProc, ptPtr, i, botRightX, botRightY);
                         movedBin = true;
                     }
                 }
@@ -1658,7 +1680,7 @@ function Test-HasAmdRyzenCpu {
                       "2. Applicazione Info OEM Elettronet`n" +
                       "3. Privacy & No Ads (stop pubblicita Start, Bing e telemetria)`n" +
                       "4. Barra Windows 11 a sinistra + disattiva Widget nella barra`n" +
-                      "5. Icona 'Questo PC' (in alto a destra) e 'Cestino' (in basso a sinistra)`n" +
+                      "5. Icona 'Questo PC' (in alto a sinistra) e 'Cestino' (in basso a destra)`n" +
                       "6. Menu contestuale classico Windows 11`n" +
                       "7. Mostra estensioni file e file nascosti`n" +
                       "8. Sfondo desktop su 'Immagine' (disattiva Contenuti in evidenza / Spotlight)`n" +
@@ -2341,7 +2363,7 @@ $btnCancel.Add_Click({
 # Rende disponibile Set-DesktopIconsPosition anche nel thread principale
 Invoke-Expression $runspaceHelpers
 
-# Utility: Icona Questo PC (mostra e posiziona Questo PC in alto a destra + Cestino in basso a sinistra)
+# Utility: Icona Questo PC (mostra e posiziona Questo PC in alto a sinistra + Cestino in basso a destra)
 (Get-Ctrl "BtnMyPcIcon").Add_Click({
         try {
             Set-RegistryValue -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel" `
@@ -2359,7 +2381,7 @@ Invoke-Expression $runspaceHelpers
             $posRes = Set-DesktopIconsPosition
             Update-TweakButtonStates
             Write-Log "Icona 'Questo PC' attivata e icone posizionate ($posRes)."
-            Show-Msg "Icona 'Questo PC' attivata in alto a destra e 'Cestino' spostato in basso a sinistra!"
+            Show-Msg "Icona 'Questo PC' attivata in alto a sinistra e 'Cestino' spostato in basso a destra!"
         }
         catch {
             Write-Log "Errore Icona Questo PC: $_"
