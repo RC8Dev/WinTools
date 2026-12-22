@@ -1163,12 +1163,58 @@ function Invoke-VendorFallbackInstall {
     return $PriorError
 }
 
+function Test-PackageAlreadyInstalled {
+    param([Parameter(Mandatory)]$Pkg)
+    $patterns = New-Object System.Collections.Generic.List[string]
+    if ($Pkg.name) { [void]$patterns.Add([regex]::Escape([string]$Pkg.name)) }
+
+    switch ($Pkg.id) {
+        "adobereader"               { [void]$patterns.Add('Adobe\s+(Acrobat|Reader)') }
+        "libreoffice-fresh"         { [void]$patterns.Add('LibreOffice') }
+        "k-litecodecpackfull"       { [void]$patterns.Add('K-Lite\s+Codec\s+Pack') }
+        "open-shell"                { [void]$patterns.Add('Open-Shell') }
+        "paint.net"                 { [void]$patterns.Add('paint\.net') }
+        "7zip.install"              { [void]$patterns.Add('7-Zip') }
+        "thunderbird"               { [void]$patterns.Add('Thunderbird') }
+        "googlechrome"              { [void]$patterns.Add('Google\s+Chrome') }
+        "cdburnerxp"                { [void]$patterns.Add('CDBurnerXP') }
+        "quickheal-av"              { [void]$patterns.Add('Quick\s*Heal') }
+        "kis"                       { [void]$patterns.Add('Kaspersky\s+Internet\s+Security') }
+        "kav"                       { [void]$patterns.Add('Kaspersky\s+Anti-Virus') }
+        "geforce-game-ready-driver" { [void]$patterns.Add('NVIDIA\s+Graphics\s+Driver') }
+        "amd-ryzen-chipset"         { [void]$patterns.Add('AMD\s+Chipset\s+Software') }
+    }
+
+    if ($patterns.Count -eq 0) { return $false }
+    $combinedRegex = '(?i)(' + ($patterns -join '|') + ')'
+
+    foreach ($uPath in @(
+        "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*",
+        "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*",
+        "HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*"
+    )) {
+        try {
+            $hit = Get-ItemProperty -Path $uPath -Name "DisplayName" -ErrorAction SilentlyContinue |
+                   Where-Object { $_.DisplayName -and ($_.DisplayName -match $combinedRegex) } |
+                   Select-Object -First 1
+            if ($hit) { return $true }
+        } catch {}
+    }
+    return $false
+}
+
 function Install-PackageWithFallback {
     param(
         [Parameter(Mandatory)]$Sync,
         [Parameter(Mandatory)]$Pkg,
         [Parameter(Mandatory)][string]$Backend
     )
+    # Controllo preventivo: se il programma e gia installato sul PC, salta tutto (evita riscaricamenti)
+    if (Test-PackageAlreadyInstalled -Pkg $Pkg) {
+        Write-AsyncLog $Sync "[SKIP] '$($Pkg.name)' risulta gia installato su questo PC: salto installazione."
+        return $null
+    }
+
     # 0. Installer diretto esclusivo (es. Quick Heal Antivirus)
     if ($Pkg.directUrl -and -not [string]::IsNullOrWhiteSpace([string]$Pkg.directUrl)) {
         return (Invoke-VendorFallbackInstall -Sync $Sync -Pkg $Pkg)
@@ -1177,7 +1223,7 @@ function Install-PackageWithFallback {
     $hasWingetId   = -not [string]::IsNullOrWhiteSpace($Pkg.winget)
     $hasChocoId    = -not [string]::IsNullOrWhiteSpace($Pkg.choco)
     $wingetAvail   = [bool](Get-Command winget.exe -ErrorAction SilentlyContinue)
-    $wingetOkCodes = @(0, -1978335189)
+    $wingetOkCodes = @(0, -1978335189, -1978335135, -1978335212)
     $errSummary    = $null
 
     if ($Backend -eq "winget") {
